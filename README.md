@@ -1,42 +1,30 @@
 # Hiwar (حوار)
 
-AI chat app in the style of ChatGPT and Claude. Plain HTML, CSS, JavaScript and a small Java server.
-Your API key stays on the server. Works with a free Groq key.
+AI chat app in the style of ChatGPT and Claude. Plain HTML, CSS and JavaScript, with an optional Java server.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `Server.java` | Java server: serves the page and forwards chat to the AI (no libraries needed) |
 | `index.html` | Page layout |
 | `style.css` | Design: light, dark, Arabic right-to-left, mobile |
-| `script.js` | Chat logic, history, Markdown, English/Arabic |
+| `script.js` | Chat logic, Markdown, English/Arabic. **The API key goes at the top of this file** |
+| `Server.java` | Optional local Java server (not used on GitHub Pages) |
 | `README.md` | This guide |
 
-## Run it
+## Prototype on GitHub Pages
 
-1. Install a JDK 11 or newer: https://adoptium.net
-2. Get a free key: https://console.groq.com/keys
-3. In this folder, create a file named `.env` with one line:
+1. Get a free key at https://console.groq.com/keys
+2. Open `script.js` and replace `PASTE_YOUR_GROQ_KEY_HERE` on line 4 with your key.
+3. Upload the files to a GitHub repo (they must be in the repo root, not in a sub-folder).
+4. In the repo: Settings > Pages > Deploy from a branch > `main` / `/ (root)` > Save.
+5. After a minute, open `https://YOUR-USERNAME.github.io/YOUR-REPO/`
 
-   ```
-   GROQ_API_KEY=your_key_here
-   ```
+GitHub Pages only hosts static files and cannot run Java, so with a key in `script.js` the browser
+talks to Groq directly. Anyone can read the key in the page source, so use a throwaway key and
+delete it from the Groq console when the test is finished.
 
-4. Start the server:
+## Run locally with Java (optional)
 
-   ```
-   java Server.java
-   ```
-
-5. Open http://localhost:3000
-
-Optional lines for `.env`: `PORT=3000`, `GROQ_MODEL=llama-3.3-70b-versatile`, `SYSTEM_PROMPT=...`
-
-## GitHub
-
-Upload these 5 files. **Never upload `.env`** (it holds your key). If you use Git, create a
-`.gitignore` file containing the line `.env`.
-
-GitHub Pages can't run Java. To put it online, use a host that runs Java (Render, Railway, Fly.io)
-and set `GROQ_API_KEY` in the host's environment variables.
+Leave the key in `script.js` unchanged, run `java Server.java`, open http://localhost:3000 and paste
+the key in the setup box. It is then saved in a `.env` file that you should never upload.

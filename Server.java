@@ -42,7 +42,8 @@ public class Server {
     static final int MAX_BODY = 200_000;
     static final int RATE_LIMIT_PER_MINUTE = 30;
 
-    static String apiKey, apiUrl, model, systemPrompt;
+    static volatile String apiKey;
+    static String apiUrl, model, systemPrompt;
 
     public static void main(String[] args) throws Exception {
         loadDotEnv();
@@ -56,8 +57,7 @@ public class Server {
         int port = Integer.parseInt(env("PORT", "3000"));
 
         if (apiKey.isEmpty()) {
-            System.err.println("Missing GROQ_API_KEY.\nCreate a file named .env next to Server.java containing:\nGROQ_API_KEY=your_key_here");
-            System.exit(1);
+            System.out.println("No API key yet. Open the page in your browser and paste your free key there.");
         }
         if (!Files.exists(Paths.get("index.html"))) {
             System.err.println("index.html not found. Run the server from the project folder.");
@@ -66,6 +66,8 @@ public class Server {
 
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/api/chat", Server::handleChat);
+        server.createContext("/api/status", Server::handleStatus);
+        server.createContext("/api/setup", Server::handleSetup);
         server.createContext("/", Server::handleStatic);
         server.setExecutor(Executors.newFixedThreadPool(16));
         server.start();
@@ -102,12 +104,59 @@ public class Server {
         }
     }
 
+    // ---------- first-run key setup (only from this computer) ----------
+
+    static void handleStatus(HttpExchange ex) throws IOException {
+        sendJson(ex, 200, "{\"ready\":" + !apiKey.isEmpty() + "}");
+    }
+
+    static void handleSetup(HttpExchange ex) throws IOException {
+        if (!"POST".equals(ex.getRequestMethod())) {
+            sendJson(ex, 405, error("Use POST."));
+            return;
+        }
+        boolean local = ex.getRemoteAddress().getAddress().isLoopbackAddress()
+                && ex.getRequestHeaders().getFirst("X-Forwarded-For") == null;
+        if (!local) {
+            sendJson(ex, 403, error("Setup is only allowed from the computer running the server. Set GROQ_API_KEY on your host instead."));
+            return;
+        }
+        String key = new String(ex.getRequestBody().readNBytes(1000), StandardCharsets.UTF_8).trim();
+        if (!key.matches("[A-Za-z0-9_\\-]{20,200}")) {
+            sendJson(ex, 400, error("That does not look like a valid API key."));
+            return;
+        }
+        try {
+            saveKey(key);
+            apiKey = key;
+            sendJson(ex, 200, "{\"ready\":true}");
+        } catch (IOException e) {
+            sendJson(ex, 500, error("Could not save .env: " + e.getMessage()));
+        }
+    }
+
+    static void saveKey(String key) throws IOException {
+        Path p = Paths.get(".env");
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (Files.exists(p)) {
+            for (String l : Files.readAllLines(p, StandardCharsets.UTF_8)) {
+                if (!l.trim().startsWith("GROQ_API_KEY")) lines.add(l);
+            }
+        }
+        lines.add("GROQ_API_KEY=" + key);
+        Files.write(p, lines, StandardCharsets.UTF_8);
+    }
+
     // ---------- /api/chat ----------
 
     static void handleChat(HttpExchange ex) throws IOException {
         try {
             if (!"POST".equals(ex.getRequestMethod())) {
                 sendJson(ex, 405, error("Use POST."));
+                return;
+            }
+            if (apiKey.isEmpty()) {
+                sendJson(ex, 503, error("Add your API key first (see the setup box on the page)."));
                 return;
             }
             if (!allow(clientIp(ex))) {
