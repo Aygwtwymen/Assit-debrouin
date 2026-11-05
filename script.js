@@ -1,4 +1,11 @@
 /* Hiwar: Markdown renderer + chat app in one file. */
+
+/* ===== PROTOTYPE SETTINGS: paste your Groq key between the quotes ===== */
+var GROQ_API_KEY = "PASTE_YOUR_GROQ_KEY_HERE";
+var GROQ_MODEL = "llama-3.3-70b-versatile";
+var SYSTEM_PROMPT = "You are Hiwar, a friendly and thoughtful AI assistant. Always reply in the same language the user writes in. Be clear and concise, and use Markdown when it helps.";
+/* ===================================================================== */
+var DIRECT = GROQ_API_KEY.indexOf("PASTE_") !== 0; // key filled in: the browser calls Groq directly (works on GitHub Pages)
 var LOGO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232f6f5e'/%3E%3Cpath d='M18 22a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H31l-9 8v-8a6 6 0 0 1-4-5.6z' fill='%23fff'/%3E%3Ccircle cx='26' cy='28' r='2.3' fill='%232f6f5e'/%3E%3Ccircle cx='32' cy='28' r='2.3' fill='%232f6f5e'/%3E%3Ccircle cx='38' cy='28' r='2.3' fill='%232f6f5e'/%3E%3C/svg%3E";
 document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
 
@@ -126,6 +133,9 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       errGeneric: "Something went wrong. Please try again.",
       errNetwork: "Can't reach the server. Check that it is running.",
       confirmDel: "Delete this chat?",
+      setupTitle: "One-time setup",
+      setupText: "Paste your free Groq API key. It is saved only on this computer.",
+      setupSave: "Save", setupGet: "Get a free key",
       suggestions: [
         "Explain how the internet works in simple words",
         "Write a short email asking for a deadline extension",
@@ -141,6 +151,9 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       errGeneric: "حدث خطأ ما. حاول مرة أخرى.",
       errNetwork: "تعذر الوصول إلى الخادم. تأكد أنه يعمل.",
       confirmDel: "حذف هذه المحادثة؟",
+      setupTitle: "إعداد لمرة واحدة",
+      setupText: "الصق مفتاح Groq المجاني. يُحفظ على هذا الجهاز فقط.",
+      setupSave: "حفظ", setupGet: "احصل على مفتاح مجاني",
       suggestions: [
         "اشرح لي كيف يعمل الإنترنت بكلمات بسيطة",
         "اكتب رسالة قصيرة أطلب فيها تمديد الموعد النهائي",
@@ -441,12 +454,21 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     controller = new AbortController();
     var payload = chat.messages.slice(-30).map(function (m) { return { role: m.role, content: m.content }; });
 
-    fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      signal: controller.signal
-    }).then(function (res) {
+    var url = "/api/chat";
+    var headers = { "Content-Type": "application/json" };
+    var body = JSON.stringify(payload);
+    if (DIRECT) {
+      url = "https://api.groq.com/openai/v1/chat/completions";
+      headers.Authorization = "Bearer " + GROQ_API_KEY;
+      body = JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [{ role: "system", content: SYSTEM_PROMPT }].concat(payload),
+        temperature: 0.7,
+        max_tokens: 2048
+      });
+    }
+
+    fetch(url, { method: "POST", headers: headers, body: body, signal: controller.signal }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) { return { res: res, data: data }; });
     }).then(function (r) {
       if (!r.res.ok) {
@@ -525,6 +547,26 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       });
     });
   }
+
+  // ---------- first-run key setup ----------
+  var setupForm = $("setup");
+  if (!DIRECT) {
+    fetch("/api/status").then(function (r) { return r.json(); }).then(function (d) {
+      setupForm.hidden = !!d.ready;
+    }).catch(function () { /* ignore */ });
+  }
+  setupForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var key = $("keyInput").value.trim();
+    if (!key) return;
+    fetch("/api/setup", { method: "POST", headers: { "Content-Type": "text/plain" }, body: key })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; }); })
+      .then(function (x) {
+        if (!x.r.ok) throw new Error((x.d.error && x.d.error.message) || t("errGeneric"));
+        setupForm.hidden = true; $("keyInput").value = ""; showError(""); el.input.focus();
+      })
+      .catch(function (err) { showError(err instanceof TypeError ? t("errNetwork") : err.message); });
+  });
 
   // ---------- init ----------
   load();
