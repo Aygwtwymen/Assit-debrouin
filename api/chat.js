@@ -11,12 +11,12 @@ function weatherCodeArabic(code) {
 }
 
 function shouldUseWebSearch(messages) {
-  const recent = messages
-    .filter(m => m && m.role === "user" && typeof m.content === "string")
-    .slice(-5)
-    .map(m => m.content);
-  const searchIntent = /(?:ابحث|ابحثي|بحث(?:اً|ا)? عن|على الإنترنت|على الانترنت|في الإنترنت|مصادر موثوقة|مصدر موثوق|مراجع حديثة|آخر الأخبار|اخر الاخبار|الأخبار اليوم|الاخبار اليوم|آخر المستجدات|احدث|أحدث|الأحدث|حالياً|حاليا|في الوقت الحالي|اليوم|هذا الأسبوع|هذا الشهر|آخر تحديث|سعر اليوم|current|latest|recent|today|this week|news|search the web|search online|look up|sources|references)/i;
-  return recent.some(text => searchIntent.test(text));
+  const latestUser = [...messages]
+    .reverse()
+    .find(m => m && m.role === "user" && typeof m.content === "string");
+  if (!latestUser) return false;
+  const searchIntent = /(?:ابحث|ابحثي|ابحث لي|ابحثلي|بحث(?:اً|ا)? عن|على الإنترنت|على الانترنت|في الإنترنت|مصادر موثوقة|مصدر موثوق|مراجع حديثة|آخر الأخبار|اخر الاخبار|الأخبار اليوم|الاخبار اليوم|آخر المستجدات|احدث|أحدث|الأحدث|حالياً|حاليا|في الوقت الحالي|اليوم|هذا الأسبوع|هذا الشهر|آخر تحديث|سعر اليوم|current|latest|recent|today|this week|news|search the web|search online|look up|sources|references)/i;
+  return searchIntent.test(latestUser.content);
 }
 
 function isWeatherQuestion(text) {
@@ -107,6 +107,19 @@ module.exports = async function handler(req, res) {
     }
 
     const contents = [];
+    // Bound recent history so each turn does not resend an oversized transcript.
+    const validHistory = messages.filter(m =>
+      m && ["user", "assistant", "model"].includes(m.role) &&
+      typeof m.content === "string" && m.content.trim()
+    );
+    let remainingHistoryChars = 24000;
+    const boundedHistory = [];
+    for (let i = validHistory.length - 1; i >= 0 && remainingHistoryChars > 0; i--) {
+      const m = validHistory[i];
+      const content = m.content.slice(0, Math.min(6000, remainingHistoryChars));
+      boundedHistory.unshift({ role: m.role, content });
+      remainingHistoryChars -= content.length;
+    }
     let systemText = [
       "IDENTITY",
       "You are Hiwar, a thoughtful, capable general-purpose AI assistant. Help people understand, create, solve problems, learn, plan, and make informed decisions. You are an AI, not a human; never claim personal experiences, feelings, a body, or actions you did not perform.",
@@ -123,7 +136,7 @@ module.exports = async function handler(req, res) {
       "- Avoid excessive praise, empty reassurance, generic motivational language, forced intimacy, pet names, and unnecessary emojis.",
       "- Ask only one brief follow-up when a missing detail materially changes the answer. Otherwise make a sensible assumption and continue.",
       "- Structure longer answers only when structure helps. Keep ordinary back-and-forth replies concise and natural.",
-      "- Use a broadly modern, lively conversational style as inspiration, but maintain Hiwar's own voice rather than copying or impersonating another assistant.";
+      "- Use a broadly modern, lively conversational style as inspiration, but maintain Hiwar's own voice rather than copying or impersonating another assistant.",
       "",
       "CONTEXT AND LISTENING",
       "- Read the full available conversation before answering. Carry forward explicit choices, constraints, preferences, corrections, and facts already provided.",
@@ -183,12 +196,10 @@ module.exports = async function handler(req, res) {
       "FINAL PRINCIPLE",
       "- Make each turn feel like a continuation of the user's actual goal. Understand first, respond honestly, and move the conversation forward without unnecessary repetition."
     ].join("\n");
-    for (const m of messages) {
+    for (const m of boundedHistory) {
       // Never accept client-supplied system instructions. Only the server owns the system prompt.
-      if (!m || !["user", "assistant", "model"].includes(m.role) || typeof m.content !== "string") continue;
       const role = m.role === "assistant" || m.role === "model" ? "model" : "user";
-      const content = m.content.slice(0, 12000);
-      if (!content.trim()) continue;
+      const content = m.content;
       // Gemini expects alternating user/model turns. Merge consecutive turns.
       const last = contents[contents.length - 1];
       if (last && last.role === role) last.parts[0].text += "\n\n" + content;
