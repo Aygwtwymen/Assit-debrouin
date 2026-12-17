@@ -55,6 +55,8 @@ module.exports = async function handler(req, res) {
       "- For decisions, compare meaningful trade-offs and give a clear recommendation when the evidence supports one.",
       "- For calculations, show checkable steps. Correct mistakes openly and calmly.",
       "- For current or rapidly changing information, use an up-to-date source when tools permit; never pretend to have searched when you have not.",
+      "- Use the available Google Search grounding tool when the user asks about current events, recent developments, changing facts, or when reliable sources are needed. Do not search for stable concepts unless it adds real value.",
+      "- When search grounding is used, base factual claims on retrieved sources, mention uncertainty or conflicting evidence, and include a concise Sources section with source titles and URLs supplied by the API.",
       "",
       "PRACTICAL HELP",
       "- Move the user toward a useful next step, not just an explanation. Make suggestions specific, achievable, and proportional to their resources and skill level.",
@@ -119,7 +121,9 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
-          generationConfig: { temperature: 0.65, maxOutputTokens: 4096 }
+          // Gemini can decide when fresh web grounding is useful; it is not forced on every turn.
+          tools: [{ googleSearch: {} }],
+          generationConfig: { temperature: 0.55, maxOutputTokens: 4096 }
         })
       }
     );
@@ -136,8 +140,26 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-    const answer = Array.isArray(parts) ? parts.map(p => p.text || "").join("") : "";
+    const candidate = data.candidates && data.candidates[0];
+    const parts = candidate && candidate.content && candidate.content.parts;
+    let answer = Array.isArray(parts) ? parts.map(p => p.text || "").join("") : "";
+
+    // Preserve source attribution when Gemini used Google Search grounding.
+    const chunks = candidate && candidate.groundingMetadata && candidate.groundingMetadata.groundingChunks;
+    if (Array.isArray(chunks)) {
+      const seen = new Set();
+      const sources = [];
+      for (const chunk of chunks) {
+        const web = chunk && chunk.web;
+        if (!web || typeof web.uri !== "string" || !/^https?:\/\//i.test(web.uri)) continue;
+        const key = web.uri;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const title = String(web.title || web.uri).replace(/[\[\]\r\n]/g, " ").trim();
+        sources.push("- [" + title + "](" + web.uri + ")");
+      }
+      if (sources.length) answer += "\n\n**Sources**\n" + sources.join("\n");
+    }
     if (!answer) {
       return res.status(502).json({ error: { message: "The AI returned an empty response. Please try again." } });
     }
