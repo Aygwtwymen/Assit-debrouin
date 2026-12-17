@@ -215,6 +215,8 @@
       if (session) {
         write(AUTH_STORE, session);
         renderAccount();
+        var landingNode = document.getElementById("landingScreen");
+        if (landingNode) landingNode.style.display = "none";
         await syncCloudChats();
       } else {
         localStorage.removeItem(AUTH_STORE);
