@@ -122,7 +122,7 @@ module.exports = async function handler(req, res) {
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
           // Gemini can decide when fresh web grounding is useful; it is not forced on every turn.
-          tools: [{ googleSearch: {} }],
+          // Search grounding is intentionally disabled here until its project quota is verified.
           generationConfig: { temperature: 0.55, maxOutputTokens: 4096 }
         })
       }
