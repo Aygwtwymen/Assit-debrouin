@@ -550,22 +550,10 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   }
 
   // ---------- first-run key setup ----------
+  // Public website: visitors never enter provider API keys.
+  // The site owner's Gemini key is configured only in Vercel Environment Variables.
   var setupForm = $("setup");
-  fetch("/api/status").then(function (r) { return r.json(); }).then(function (d) {
-    setupForm.hidden = !!d.ready;
-  }).catch(function () { setupForm.hidden = true; });
-  setupForm.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var key = $("keyInput").value.trim();
-    if (!key) return;
-    fetch("/api/setup", { method: "POST", headers: { "Content-Type": "text/plain" }, body: key })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; }); })
-      .then(function (x) {
-        if (!x.r.ok) throw new Error((x.d.error && x.d.error.message) || t("errGeneric"));
-        setupForm.hidden = true; $("keyInput").value = ""; showError(""); el.input.focus();
-      })
-      .catch(function (err) { showError(err instanceof TypeError ? t("errNetwork") : err.message); });
-  });
+  if (setupForm) setupForm.hidden = true;
 
   // ---------- init ----------
   load();
