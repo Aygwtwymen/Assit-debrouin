@@ -124,8 +124,11 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
 
   var I18N = {
     en: {
-      newChat: "New chat", theme: "Theme", greeting: "How can I help you today?",
-      placeholder: "Message Hiwar", disclaimer: "AI can make mistakes. Check important information.",
+      newChat: "New chat", theme: "Theme", greeting: "Where would you like to begin?",
+      eyebrow: "A SPACE TO THINK, CREATE & EXPLORE", heroSub: "A thoughtful conversation starts with a question.",
+      historyLabel: "YOUR SPACE", history: "History", recent: "Recent conversations",
+      privateNote: "Your conversations stay in this browser.", composerHint: "Ask anything. Explore freely.", toSend: "to send",
+      placeholder: "Message Hiwar...", disclaimer: "Hiwar can make mistakes. Check important information.",
       copy: "Copy", copied: "Copied", regenerate: "Try again", untitled: "New chat",
       del: "Delete chat", menu: "Menu", close: "Close", send: "Send", stop: "Stop",
       errGeneric: "Something went wrong. Please try again.",
@@ -139,8 +142,11 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       ]
     },
     ar: {
-      newChat: "محادثة جديدة", theme: "المظهر", greeting: "كيف يمكنني مساعدتك اليوم؟",
-      placeholder: "اكتب رسالتك إلى حوار", disclaimer: "قد يخطئ الذكاء الاصطناعي. تحقق من المعلومات المهمة.",
+      newChat: "محادثة جديدة", theme: "المظهر", greeting: "من أين نبدأ حديثنا؟",
+      eyebrow: "مساحة للتفكير والإبداع والاستكشاف", heroSub: "كل حوار جميل يبدأ بسؤال.",
+      historyLabel: "مساحتك", history: "المحادثات", recent: "المحادثات الأخيرة",
+      privateNote: "محادثاتك محفوظة في هذا المتصفح.", composerHint: "اسأل عمّا تريد، واستكشف بحرية.", toSend: "للإرسال",
+      placeholder: "اكتب إلى حوار...", disclaimer: "قد يخطئ حوار. تحقق من المعلومات المهمة.",
       copy: "نسخ", copied: "تم النسخ", regenerate: "حاول مجددًا", untitled: "محادثة جديدة",
       del: "حذف المحادثة", menu: "القائمة", close: "إغلاق", send: "إرسال", stop: "إيقاف",
       errGeneric: "حدث خطأ ما. حاول مرة أخرى.",
@@ -244,13 +250,19 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
 
   function renderSidebar() {
     el.list.innerHTML = "";
-    state.chats.slice().sort(function (a, b) { return b.updated - a.updated; }).forEach(function (c) {
+    var chats = state.chats.slice().sort(function (a, b) { return b.updated - a.updated; });
+    chats.forEach(function (c) {
       if (!c.messages.length && c.id !== state.activeId) return;
       var row = document.createElement("div");
       row.className = "chat-item" + (c.id === state.activeId ? " active" : "");
       var open = document.createElement("button");
       open.type = "button"; open.className = "chat-open";
-      open.textContent = c.title || t("untitled");
+      var mark = document.createElement("span");
+      mark.className = "chat-mark"; mark.textContent = "◌";
+      var title = document.createElement("span");
+      title.className = "chat-title-text";
+      title.textContent = c.title || t("untitled");
+      open.appendChild(mark); open.appendChild(title);
       open.addEventListener("click", function () { openChat(c.id); });
       var del = document.createElement("button");
       del.type = "button"; del.className = "chat-del"; del.innerHTML = ICON_TRASH;
