@@ -14,6 +14,34 @@
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <section class="landing-screen" id="landingScreen">
+    <div class="landing-center">
+      <div class="landing-mark"><span>H</span><i></i></div>
+      <p class="landing-eyebrow">A SPACE TO THINK, CREATE & EXPLORE</p>
+      <h1>Meet <span>Hiwar</span>.</h1>
+      <p class="landing-description">A thoughtful AI companion for your questions, ideas, and everyday discoveries.</p>
+      <div class="landing-actions">
+        <button class="landing-primary" id="landingStart" type="button">Start a conversation <span>↗</span></button>
+        <button class="landing-secondary" id="landingLearn" type="button">Get to know Hiwar</button>
+      </div>
+      <p class="landing-footnote">Your space for curiosity. Your conversations, in one place.</p>
+    </div>
+    <div class="landing-auth" id="landingAuth" hidden>
+      <button class="landing-back" id="landingBack" type="button">← Back</button>
+      <p class="landing-eyebrow">WELCOME TO HIWAR</p>
+      <h2>Your conversation starts here.</h2>
+      <p class="landing-description">Sign in or create an account to continue.</p>
+      <button class="google-signin" id="googleSignIn" type="button"><span class="google-g">G</span> Continue with Google</button>
+      <div class="auth-divider"><span>or continue with email</span></div>
+      <form class="landing-email-form" id="landingAuthForm">
+        <input id="landingEmail" type="email" autocomplete="email" required maxlength="254" placeholder="Email address">
+        <input id="landingPassword" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="Password (8 characters minimum)">
+        <button class="landing-primary" id="landingAuthSubmit" type="submit">Sign in</button>
+      </form>
+      <div class="landing-auth-switch"><span id="landingAuthHint">New to Hiwar?</span><button id="landingToggleAuth" type="button">Create an account</button></div>
+      <p class="landing-message" id="landingMessage" aria-live="polite"></p>
+    </div>
+  </section>
   <div class="app-frame">
     <header class="topbar">
       <div class="top-brand"><img class="logo" alt="" width="34" height="34" /><span>Hiwar</span></div>
