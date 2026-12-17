@@ -1,40 +1,43 @@
 # Hiwar — Public AI Chat
 
-Hiwar is a lightweight Arabic/English AI chat website. Visitors do **not** need their own API key. The provider key is configured once by the site owner on the backend host and never sent to visitors' browsers.
+Hiwar is an Arabic/English AI chat website. Visitors do **not** need their own API key. The site owner configures one Gemini key privately in Vercel; the browser never receives it.
 
-## Deploy as a public website (Render)
+## Deploy on Vercel (recommended for the current site)
 
-This repository includes a Dockerfile and Render Blueprint.
+1. Open the Vercel project currently serving your Hiwar website.
+2. Go to **Settings → Environment Variables**.
+3. Add `GEMINI_API_KEY` with a newly created private Gemini API key.
+4. Optionally add `GEMINI_MODEL` = `gemini-2.5-flash`.
+5. Save, then redeploy the latest deployment so the new environment variables are applied.
+6. Open the website and send a test message. Visitors should not be asked for a key.
 
-1. Create an account at https://render.com and connect your GitHub account.
-2. Create a new **Blueprint** and select this repository.
-3. In the service's Environment settings, add:
-   - `GROQ_API_KEY` = your private Groq API key
-   - Optional `GROQ_MODEL` = `openai/gpt-oss-120b`
-4. Deploy. Render builds the Java backend and serves the website and `/api/chat` from the same origin.
-5. Open the generated Render URL. Visitors can chat immediately; no visitor API-key setup is shown.
+Vercel automatically deploys the `api/chat.js` and `api/status.js` serverless functions from this repository.
 
-Keep the API key only in Render's private Environment settings. Never paste it into `script.js`, `index.html`, GitHub files, screenshots, or public messages.
+## Run locally (optional Java/Groq backend)
 
-## Run locally
-
-Requires JDK 17 or newer.
-
-```bash
-# Set the key in your shell, then:
-java Server.java
-```
+Requires JDK 17 or newer. Set `GROQ_API_KEY` in your environment, then run `java Server.java`.
 
 Windows PowerShell:
 ```powershell
-$env:GROQ_API_KEY="your_private_key"
+$env:GROQ_API_KEY="your_private_groq_key"
 java Server.java
 ```
 
 Open http://localhost:3000.
 
-## Important
+## Security
 
-- GitHub Pages alone cannot run the Java backend. Deploy the whole service to Render (or another Java-capable host); do not publish the static files alone and expect the AI endpoint to work.
-- The backend keeps the provider key server-side and applies a basic per-IP request limit. Before a large public launch, add persistent abuse controls, usage monitoring, and provider spending limits.
-- Model availability, quotas, and pricing are controlled by the provider and can change.
+- Never commit API keys to GitHub or place them in frontend files.
+- If a key has been shared in a chat, screenshot, public issue, or source file, revoke it and create a replacement.
+- The Vercel function reads the key only from server-side Environment Variables.
+- Before a public launch, add rate limiting/abuse protection and monitor provider usage and quotas.
+- Model availability, quotas, and pricing are controlled by the provider and may change.
+
+## Project files
+
+- `index.html` — page structure
+- `style.css` — styling
+- `script.js` — chat interface
+- `api/chat.js` — secure Vercel Gemini API proxy
+- `api/status.js` — backend readiness endpoint
+- `Server.java` — optional local/Render Groq backend
