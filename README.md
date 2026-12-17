@@ -1,30 +1,47 @@
 # Hiwar (حوار)
 
-AI chat app in the style of ChatGPT and Claude. Plain HTML, CSS and JavaScript, with an optional Java server.
+A lightweight Arabic/English AI chat app built with HTML, CSS, JavaScript, and an optional Java server.
+
+## Features
+
+- Arabic RTL and English LTR interface
+- Light/dark themes
+- Saved conversations in the browser
+- Markdown rendering and code-copy buttons
+- Groq-powered AI responses
+
+## Run locally (recommended)
+
+**Requirements:** JDK 17 or newer.
+
+1. Clone or download this repository.
+2. In the project folder, run:
+   ```bash
+   java Server.java
+   ```
+3. Open http://localhost:3000.
+4. Enter your own Groq API key in the setup panel. The Java server saves it to a local `.env` file, not to the browser or Git repository.
+
+You can also set `GROQ_API_KEY` as an environment variable before starting the server. Optional settings: `GROQ_MODEL`, `API_URL`, `SYSTEM_PROMPT`, and `PORT`.
+
+## GitHub Pages (static demo)
+
+GitHub Pages cannot run Java. The static version therefore calls Groq directly from the visitor's browser:
+
+1. Open **Settings → Pages**.
+2. Choose **Deploy from a branch**, select `main` and `/(root)`, then save.
+3. Open the published Pages URL.
+4. Enter your own Groq API key in the setup panel.
+
+**Important security note:** a key used by the static Pages version is stored in that browser's local storage and is visible to that browser's owner/developer tools. Use only your own key on a trusted device; never put a real key in `script.js`, commit it, or share a public Pages demo with a key embedded in its source. For a public multi-user bot, deploy the Java backend on a server and keep the key in its environment variables instead.
+
+## Model
+
+The default model is `openai/gpt-oss-120b`. Groq model availability and account limits can change; check the provider's current model list if requests start returning model errors.
 
 ## Files
 
-| File | What it does |
-|---|---|
-| `index.html` | Page layout |
-| `style.css` | Design: light, dark, Arabic right-to-left, mobile |
-| `script.js` | Chat logic, Markdown, English/Arabic. **The API key goes at the top of this file** |
-| `Server.java` | Optional local Java server (not used on GitHub Pages) |
-| `README.md` | This guide |
-
-## Prototype on GitHub Pages
-
-1. Get a free key at https://console.groq.com/keys
-2. Open `script.js` and replace `PASTE_YOUR_GROQ_KEY_HERE` on line 4 with your key.
-3. Upload the files to a GitHub repo (they must be in the repo root, not in a sub-folder).
-4. In the repo: Settings > Pages > Deploy from a branch > `main` / `/ (root)` > Save.
-5. After a minute, open `https://YOUR-USERNAME.github.io/YOUR-REPO/`
-
-GitHub Pages only hosts static files and cannot run Java, so with a key in `script.js` the browser
-talks to Groq directly. Anyone can read the key in the page source, so use a throwaway key and
-delete it from the Groq console when the test is finished.
-
-## Run locally with Java (optional)
-
-Leave the key in `script.js` unchanged, run `java Server.java`, open http://localhost:3000 and paste
-the key in the setup box. It is then saved in a `.env` file that you should never upload.
+- `index.html` — page structure
+- `style.css` — responsive design
+- `script.js` — chat interface and API client
+- `Server.java` — local backend and secure key handling
