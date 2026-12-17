@@ -274,6 +274,11 @@
           map[existing.id] = { cloudId: row.id, synced: msgs.length };
         } else {
           existing.cloudId = row.id;
+          var remoteMessages = await sb("/rest/v1/messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(row.id) + "&order=created_at.asc&limit=500");
+          var knownMessageIds = new Set((existing.messages || []).map(function (m) { return m.cloudId; }).filter(Boolean));
+          remoteMessages.forEach(function (m) {
+            if (!knownMessageIds.has(m.id)) existing.messages.push({ role: m.role, content: m.content, cloudId: m.id });
+          });
           map[existing.id] = map[existing.id] || { cloudId: row.id, synced: (existing.messages || []).length };
         }
       }
