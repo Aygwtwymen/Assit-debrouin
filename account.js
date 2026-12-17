@@ -11,12 +11,17 @@
   var syncTimer = null;
   var syncing = false;
   var queued = false;
+  var internalWrite = false;
 
   function read(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; }
     catch (e) { return fallback; }
   }
   function write(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+  function saveChatStore(value) {
+    internalWrite = true;
+    try { write("hiwar.v1", value); } finally { internalWrite = false; }
+  }
   function authHeaders(token) {
     return { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + (token || SUPABASE_KEY), "Content-Type": "application/json" };
   }
@@ -244,6 +249,15 @@
       var saved = read("hiwar.v1", {});
       var chats = Array.isArray(saved.chats) ? saved.chats : [];
       var map = read(MAP_STORE, {});
+      // A locally deleted chat is also deleted from the cloud for this account.
+      var localIds = new Set(chats.map(function (chat) { return chat.id; }));
+      for (var localId of Object.keys(map)) {
+        if (!localIds.has(localId) && map[localId] && map[localId].cloudId) {
+          await sb("/rest/v1/conversations?id=eq." + encodeURIComponent(map[localId].cloudId), { method: "DELETE" });
+          delete map[localId];
+        }
+      }
+      write(MAP_STORE, map);
       // Pull cloud history first and merge without discarding local-only conversations.
       var remote = await sb("/rest/v1/conversations?select=id,title,created_at,updated_at&order=updated_at.desc&limit=100");
       for (var i = 0; i < remote.length; i++) {
@@ -260,7 +274,7 @@
         }
       }
       saved.chats = chats;
-      write("hiwar.v1", saved);
+      saveChatStore(saved);
       write(MAP_STORE, map);
       // Push local conversations and only messages not yet synchronized.
       for (var j = 0; j < chats.length; j++) {
@@ -273,7 +287,7 @@
           map[chat.id] = mapping;
           chat.cloudId = mapping.cloudId;
           write(MAP_STORE, map);
-          write("hiwar.v1", saved);
+          saveChatStore(saved);
         }
         await sb("/rest/v1/conversations?on_conflict=id", {
           method: "POST",
@@ -286,7 +300,7 @@
           var message = pending[k];
           if (!message.cloudId) {
             message.cloudId = uuid();
-            write("hiwar.v1", saved);
+            saveChatStore(saved);
           }
           await sb("/rest/v1/messages?on_conflict=id", {
             method: "POST",
@@ -297,7 +311,7 @@
           write(MAP_STORE, map);
         }
       }
-      write("hiwar.v1", saved);
+      saveChatStore(saved);
     } catch (err) {
       console.warn("Hiwar cloud sync:", err.message);
     } finally {
@@ -316,7 +330,7 @@
   var originalSetItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function (key, value) {
     originalSetItem.call(this, key, value);
-    if (key === "hiwar.v1") scheduleSync();
+    if (key === "hiwar.v1" && !internalWrite) scheduleSync();
   };
 
   // Attach the signed-in access token to the existing chat request. Guest chat remains unchanged.
