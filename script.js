@@ -8,7 +8,7 @@
 var API_KEY_STORE = "hiwar.groqApiKey";
 var IS_GITHUB_PAGES = /(^|\\.)github\\.io$/i.test(window.location.hostname);
 var GROQ_API_KEY = IS_GITHUB_PAGES ? (localStorage.getItem(API_KEY_STORE) || "") : "";
-var GROQ_MODEL = "llama-3.3-70b-versatile";
+var GROQ_MODEL = "openai/gpt-oss-120b";
 var SYSTEM_PROMPT = "You are Hiwar, a friendly and thoughtful AI assistant. Always reply in the same language the user writes in. Be clear and concise, and use Markdown when it helps.";
 var DIRECT = IS_GITHUB_PAGES; // static hosting has no Java API proxy
 var LOGO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232f6f5e'/%3E%3Cpath d='M18 22a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H31l-9 8v-8a6 6 0 0 1-4-5.6z' fill='%23fff'/%3E%3Ccircle cx='26' cy='28' r='2.3' fill='%232f6f5e'/%3E%3Ccircle cx='32' cy='28' r='2.3' fill='%232f6f5e'/%3E%3Ccircle cx='38' cy='28' r='2.3' fill='%232f6f5e'/%3E%3C/svg%3E";
