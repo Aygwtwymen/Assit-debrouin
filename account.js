@@ -374,7 +374,7 @@
     try {
       var result = await authClient.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: "https://aymenchatbot.vercel.app/", queryParams: { prompt: "select_account" } }
+        options: { redirectTo: "https://aymenchatbot.vercel.app", queryParams: { prompt: "select_account" } }
       });
       if (result.error) throw result.error;
     } catch (err) {
