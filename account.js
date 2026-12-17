@@ -75,6 +75,7 @@
   function renderAccount() {
     accountButton.textContent = session && session.user ? (session.user.email || label("حسابي", "Account")) : label("دخول", "Sign in");
     if (!session || !session.user) {
+      document.body.classList.remove("hiwar-authenticated");
       content.innerHTML =
         '<p class="account-muted">' + label("سجّل الدخول لحفظ محادثاتك وذكرياتك على حسابك والوصول إليها من أجهزة مختلفة.", "Sign in to keep your conversations and memories with your account, across devices.") + '</p>' +
         '<form class="account-form" id="authForm">' +
@@ -88,6 +89,7 @@
       return;
     }
 
+    document.body.classList.add("hiwar-authenticated");
     content.innerHTML =
       '<div class="account-user"><strong>' + escapeHtml(session.user.email || "") + '</strong><button class="account-secondary" id="signOut" type="button">' + label("تسجيل الخروج", "Sign out") + '</button></div>' +
       '<p class="account-muted">' + label("محادثاتك المتزامنة تُحفظ في حسابك. الذكريات هنا لا تُضاف تلقائياً؛ أنت من يختار ما تحفظه ويمكنك حذفه في أي وقت.", "Your chats sync to your account. Memories are not added automatically: you choose what to save and can delete them at any time.") + '</p>' +
@@ -215,7 +217,33 @@
   }
 
   async function restoreSession() {
-    var saved = read(AUTH_STORE, null);
+    // Supabase returns OAuth tokens in the URL fragment after Google sign-in.
+    var fragment = new URLSearchParams(window.location.hash.slice(1));
+    var oauthError = fragment.get("error_description") || fragment.get("error");
+    if (oauthError) {
+      history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      showLandingAuth();
+      showLandingMessage(oauthError, true);
+    }
+    var oauthAccess = fragment.get("access_token");
+    if (oauthAccess) {
+      session = {
+        access_token: oauthAccess,
+        refresh_token: fragment.get("refresh_token") || "",
+        token_type: fragment.get("token_type") || "bearer",
+        expires_in: Number(fragment.get("expires_in") || 3600)
+      };
+      try {
+        session.user = await sb("/auth/v1/user", {}, session.access_token);
+        write(AUTH_STORE, session);
+        history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      } catch (oauthFailure) {
+        session = null;
+        showLandingAuth();
+        showLandingMessage(oauthFailure.message || "Google sign-in could not be completed.", true);
+      }
+    }
+    var saved = session || read(AUTH_STORE, null);
     if (!saved || !saved.access_token) return;
     session = saved;
     try {
@@ -360,5 +388,67 @@
     return nativeFetch(input, init);
   };
 
+
+  var landing = document.getElementById("landingScreen");
+  var landingAuth = document.getElementById("landingAuth");
+  var landingCenter = document.querySelector(".landing-center");
+  var authSignup = false;
+  function showLandingAuth() {
+    if (landingCenter) landingCenter.hidden = true;
+    if (landingAuth) landingAuth.hidden = false;
+  }
+  function showLandingHome() {
+    if (landingAuth) landingAuth.hidden = true;
+    if (landingCenter) landingCenter.hidden = false;
+  }
+  function showLandingMessage(message, isError) {
+    var node = document.getElementById("landingMessage");
+    if (!node) return;
+    node.textContent = message || "";
+    node.classList.toggle("error", !!isError);
+  }
+  document.getElementById("landingStart").addEventListener("click", showLandingAuth);
+  document.getElementById("landingLearn").addEventListener("click", function () {
+    document.querySelector(".landing-description").textContent =
+      "Hiwar is a space for thoughtful conversations, creative exploration, and useful answers — shaped around the way you think.";
+  });
+  document.getElementById("landingBack").addEventListener("click", showLandingHome);
+  document.getElementById("googleSignIn").addEventListener("click", function () {
+    var redirect = encodeURIComponent(window.location.origin + window.location.pathname);
+    window.location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" + redirect;
+  });
+  document.getElementById("landingToggleAuth").addEventListener("click", function () {
+    authSignup = !authSignup;
+    document.getElementById("landingAuthSubmit").textContent = authSignup ? "Create account" : "Sign in";
+    document.getElementById("landingPassword").autocomplete = authSignup ? "new-password" : "current-password";
+    document.getElementById("landingAuthHint").textContent = authSignup ? "Already have an account?" : "New to Hiwar?";
+    this.textContent = authSignup ? "Sign in" : "Create an account";
+  });
+  document.getElementById("landingAuthForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var button = document.getElementById("landingAuthSubmit");
+    var email = document.getElementById("landingEmail").value.trim();
+    var password = document.getElementById("landingPassword").value;
+    button.disabled = true;
+    showLandingMessage("Connecting...");
+    try {
+      var result = await sb(authSignup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", {
+        method: "POST", body: JSON.stringify({ email: email, password: password })
+      }, SUPABASE_KEY);
+      if (authSignup && !result.access_token) {
+        showLandingMessage("Account created. Check your email to confirm it, then sign in.");
+        return;
+      }
+      session = result;
+      session.user = result.user || await sb("/auth/v1/user", {}, session.access_token);
+      write(AUTH_STORE, session);
+      await syncCloudChats();
+      window.location.reload();
+    } catch (error) {
+      showLandingMessage(error.message || "Could not complete sign in.", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
   restoreSession();
 })();
