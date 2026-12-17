@@ -49,7 +49,7 @@ public class Server {
         loadDotEnv();
         apiKey = env("GROQ_API_KEY", "");
         apiUrl = env("API_URL", "https://api.groq.com/openai/v1/chat/completions");
-        model = env("GROQ_MODEL", "llama-3.3-70b-versatile");
+        model = env("GROQ_MODEL", "openai/gpt-oss-120b");
         systemPrompt = env("SYSTEM_PROMPT",
                 "You are Hiwar, a friendly and thoughtful AI assistant. "
                 + "Always reply in the same language the user writes in. "
