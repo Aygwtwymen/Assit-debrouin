@@ -4,7 +4,7 @@
    All visitors use the server proxy. The provider key exists only in the
    backend environment and is never sent to the browser.
 */
-var LOGO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232f6f5e'/%3E%3Cpath d='M18 22a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H31l-9 8v-8a6 6 0 0 1-4-5.6z' fill='%23fff'/%3E%3Ccircle cx='26' cy='28' r='2.3' fill='%232f6f5e'/%3E%3Ccircle cx='32' cy='28' r='2.3' fill='%232f6f5e'/%3E%3Ccircle cx='38' cy='28' r='2.3' fill='%232f6f5e'/%3E%3C/svg%3E";
+var LOGO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23081710'/%3E%3Cpath d='M18 22a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H31l-9 8v-8a6 6 0 0 1-4-5.6z' fill='%2359ed9b'/%3E%3Ccircle cx='26' cy='28' r='2.3' fill='%23081710'/%3E%3Ccircle cx='32' cy='28' r='2.3' fill='%23081710'/%3E%3Ccircle cx='38' cy='28' r='2.3' fill='%23081710'/%3E%3C/svg%3E";
 document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
 
 /* ---------- Markdown (HTML is escaped first, so output is safe) ---------- */
