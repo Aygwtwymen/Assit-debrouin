@@ -261,13 +261,18 @@ module.exports = async function handler(req, res) {
     if (!upstream.ok) {
       const providerMessage = data && data.error && data.error.message;
       console.error("Gemini API error:", upstream.status, providerMessage || "Unknown provider error");
-      const status = upstream.status === 429 ? 429 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
+      const status = upstream.status === 429 ? 429 : upstream.status === 503 ? 503 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
+      const quotaExceeded = /quota|limit|billing/i.test(String(providerMessage || ""));
       return res.status(status).json({
         error: { message: status === 429
-          ? (useWebSearch
-              ? "البحث على الإنترنت غير متاح مؤقتاً بسبب حدود الاستخدام. حاول مجدداً بعد قليل."
-              : "Hiwar is busy right now. Please wait a moment and try again.")
-          : "The AI service could not complete the request. Please check the server configuration and try again." }
+          ? (quotaExceeded
+              ? "وصل Hiwar إلى حد الاستخدام المتاح حالياً في Gemini. يحتاج مالك الموقع إلى مراجعة الحصة والفوترة في Google AI Studio أو Google Cloud، ثم المحاولة مجدداً."
+              : useWebSearch
+                ? "البحث على الإنترنت غير متاح مؤقتاً بسبب حدود الاستخدام. حاول مجدداً بعد قليل."
+                : "طلبات كثيرة في وقت قصير. انتظر قليلاً ثم حاول مجدداً.")
+          : status === 503
+            ? "خدمة Gemini تواجه ضغطاً مؤقتاً. حاول مجدداً بعد قليل."
+            : "تعذر على خدمة الذكاء الاصطناعي إكمال الطلب. يرجى مراجعة إعدادات الخادم." }
       });
     }
 
