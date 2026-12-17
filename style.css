@@ -159,3 +159,50 @@ textarea::placeholder{color:var(--muted)}
 @keyframes accountFade{from{opacity:0}to{opacity:1}}
 @keyframes accountRise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:640px){.account-panel{padding:17px;border-radius:18px}.account-backdrop{padding:10px}.account-user{align-items:flex-start;flex-direction:column}}
+
+
+/* ---------- Centered Hiwar landing + authentication ---------- */
+.app-frame{visibility:hidden;opacity:0;pointer-events:none;transition:opacity .35s ease}
+body.hiwar-authenticated .app-frame{visibility:visible;opacity:1;pointer-events:auto}
+.landing-screen{position:fixed;inset:0;z-index:900;display:grid;place-items:center;overflow:auto;padding:32px 20px;background:radial-gradient(ellipse at 50% 42%,rgba(37,115,74,.15),transparent 44%),linear-gradient(145deg,#050907 0%,#07110c 52%,#040806 100%);color:#eef8f1}
+.landing-screen::before,.landing-screen::after{content:"";position:absolute;width:360px;height:360px;border:1px solid rgba(91,232,153,.08);border-radius:50%;pointer-events:none;animation:landingOrbit 24s linear infinite}
+.landing-screen::before{top:8%;left:9%;transform:scale(.8)}
+.landing-screen::after{right:8%;bottom:4%;width:480px;height:480px;animation-direction:reverse}
+.landing-center,.landing-auth{position:relative;z-index:1;width:min(100%,650px);text-align:center;animation:landingIn .65s cubic-bezier(.2,.8,.2,1) both}
+.landing-mark{width:62px;height:62px;margin:0 auto 28px;border:1px solid rgba(94,235,154,.35);border-radius:21px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(54,163,100,.22),rgba(10,27,17,.55));box-shadow:0 0 55px rgba(64,220,129,.12);position:relative}
+.landing-mark span{font-size:30px;font-weight:700;color:#65efa1;letter-spacing:-3px}
+.landing-mark i{position:absolute;width:7px;height:7px;right:12px;top:12px;border-radius:50%;background:#65efa1;box-shadow:0 0 14px #65efa1}
+.landing-eyebrow{font-size:.69rem;letter-spacing:.24em;font-weight:700;color:#65d994;margin:0 0 18px}
+.landing-center h1{font-size:clamp(3.3rem,9vw,6.4rem);letter-spacing:-.075em;line-height:1;margin:0;font-weight:700}
+.landing-center h1 span{color:#67e99c;text-shadow:0 0 42px rgba(83,230,145,.18)}
+.landing-description{max-width:470px;margin:22px auto 0;color:#9aaba0;font-size:1rem;line-height:1.8}
+.landing-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:34px}
+.landing-primary,.landing-secondary{min-height:48px;padding:0 23px;border-radius:13px;font:inherit;font-size:.9rem;font-weight:650;cursor:pointer;transition:transform .2s ease,background .2s ease,border-color .2s ease}
+.landing-primary{border:1px solid #58d88e;background:linear-gradient(135deg,#58dc91,#36b975);color:#041109;box-shadow:0 9px 35px rgba(63,208,127,.17)}
+.landing-primary span{margin-left:14px}
+.landing-secondary{border:1px solid rgba(158,190,169,.2);background:rgba(255,255,255,.025);color:#d3e1d7}
+.landing-primary:hover,.landing-secondary:hover{transform:translateY(-2px)}
+.landing-secondary:hover{border-color:rgba(95,230,151,.5);background:rgba(73,188,117,.08)}
+.landing-footnote{margin:48px 0 0;color:#607267;font-size:.75rem;letter-spacing:.04em}
+.landing-auth{width:min(100%,430px);padding:36px;border:1px solid rgba(105,203,144,.2);border-radius:25px;background:rgba(7,18,12,.78);box-shadow:0 25px 100px rgba(0,0,0,.38);backdrop-filter:blur(22px);text-align:left}
+.landing-auth[hidden]{display:none}
+.landing-auth h2{text-align:center;font-size:1.8rem;letter-spacing:-.04em;margin:0}
+.landing-auth>.landing-eyebrow{text-align:center;margin-top:12px}
+.landing-auth>.landing-description{text-align:center;font-size:.88rem;margin:10px auto 24px}
+.landing-back{border:0;background:none;color:#9aaba0;font:inherit;cursor:pointer;padding:0;margin-bottom:26px}
+.google-signin{width:100%;height:48px;border-radius:12px;border:1px solid rgba(205,222,211,.2);background:#f7faf8;color:#152019;font:inherit;font-weight:650;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:transform .2s ease}
+.google-signin:hover{transform:translateY(-1px)}
+.google-g{font-size:1.2rem;font-weight:800;color:#4285f4}
+.auth-divider{display:flex;align-items:center;gap:12px;color:#75877b;font-size:.72rem;margin:20px 0}
+.auth-divider::before,.auth-divider::after{content:"";height:1px;flex:1;background:rgba(180,205,188,.13)}
+.landing-email-form{display:grid;gap:10px}
+.landing-email-form input{height:47px;border:1px solid rgba(155,190,166,.17);border-radius:11px;background:rgba(255,255,255,.035);color:#eff8f1;padding:0 14px;font:inherit;outline:none}
+.landing-email-form input:focus{border-color:#56d58b}
+.landing-email-form .landing-primary{width:100%;margin-top:4px}
+.landing-auth-switch{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:18px;color:#83958a;font-size:.8rem}
+.landing-auth-switch button{border:0;background:none;color:#68e69b;font:inherit;font-weight:650;cursor:pointer}
+.landing-message{min-height:20px;margin:12px 0 0;color:#9aaba0;font-size:.78rem;line-height:1.55;text-align:center}
+.landing-message.error{color:#ff8f8f}
+@keyframes landingIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+@keyframes landingOrbit{to{transform:rotate(360deg)}}
+@media(max-width:560px){.landing-auth{padding:26px 20px}.landing-center h1{font-size:3.7rem}.landing-description{font-size:.9rem}.landing-screen::before{left:-180px}.landing-screen::after{right:-260px}}
