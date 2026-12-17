@@ -5,6 +5,9 @@
 
   var SUPABASE_URL = "https://uvugbolmnevjkmfcjiyo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_ts7TWcza7HXvfvBPWxtvdA_XPUTGwZo";
+  var authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
+  });
   var AUTH_STORE = "hiwar.auth.v1";
   var MAP_STORE = "hiwar.cloud.map.v1";
   var session = null;
@@ -109,50 +112,38 @@
     var form = document.getElementById("authForm");
     var submit = document.getElementById("authSubmit");
     document.getElementById("showSignup").addEventListener("click", function () {
-      signup = true;
-      submit.textContent = label("إنشاء الحساب", "Create account");
+      signup = true; submit.textContent = label("إنشاء الحساب", "Create account");
       document.getElementById("authPassword").autocomplete = "new-password";
     });
     document.getElementById("showSignin").addEventListener("click", function () {
-      signup = false;
-      submit.textContent = label("تسجيل الدخول", "Sign in");
+      signup = false; submit.textContent = label("تسجيل الدخول", "Sign in");
       document.getElementById("authPassword").autocomplete = "current-password";
     });
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
       var email = document.getElementById("authEmail").value.trim();
       var password = document.getElementById("authPassword").value;
-      submit.disabled = true;
-      setMessage(label("جارٍ الاتصال...", "Connecting..."));
+      submit.disabled = true; setMessage(label("جارٍ الاتصال...", "Connecting..."));
       try {
-        var data;
-        if (signup) {
-          data = await sb("/auth/v1/signup", { method: "POST", body: JSON.stringify({ email: email, password: password }) }, SUPABASE_KEY);
-          if (!data.access_token) {
-            setMessage(label("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.", "Account created. Check your email to confirm it, then sign in."));
-            return;
-          }
-        } else {
-          data = await sb("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email: email, password: password }) }, SUPABASE_KEY);
+        var result = signup
+          ? await authClient.auth.signUp({ email: email, password: password })
+          : await authClient.auth.signInWithPassword({ email: email, password: password });
+        if (result.error) throw result.error;
+        if (signup && !result.data.session) {
+          setMessage(label("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.", "Account created. Check your email to confirm it, then sign in."));
+          return;
         }
-        session = data;
-        write(AUTH_STORE, session);
-        await syncCloudChats();
-        window.location.reload();
+        session = result.data.session; write(AUTH_STORE, session); renderAccount();
+        await syncCloudChats(); closePanel();
       } catch (err) {
         setMessage(err.message || label("تعذر إكمال العملية.", "Could not complete the request."), true);
-      } finally {
-        submit.disabled = false;
-      }
+      } finally { submit.disabled = false; }
     });
   }
 
   async function signOut() {
-    try { if (session && session.access_token) await sb("/auth/v1/logout", { method: "POST" }); }
-    catch (e) { /* local sign-out still clears this browser session */ }
-    session = null;
-    localStorage.removeItem(AUTH_STORE);
-    renderAccount();
+    try { await authClient.auth.signOut(); } catch (e) {}
+    session = null; localStorage.removeItem(AUTH_STORE); renderAccount(); showLandingHome();
   }
 
   function escapeHtml(value) {
@@ -217,63 +208,26 @@
   }
 
   async function restoreSession() {
-    // Supabase returns OAuth tokens in the URL fragment after Google sign-in.
-    var fragment = new URLSearchParams(window.location.hash.slice(1));
-    var query = new URLSearchParams(window.location.search);
-    var oauthError = fragment.get("error_description") || fragment.get("error") ||
-      query.get("error_description") || query.get("error");
-    if (oauthError) {
-      history.replaceState({}, document.title, window.location.pathname);
-      showLandingAuth();
-      showLandingMessage(oauthError, true);
-    }
-    var oauthAccess = fragment.get("access_token");
-    if (oauthAccess) {
-      session = {
-        access_token: oauthAccess,
-        refresh_token: fragment.get("refresh_token") || "",
-        token_type: fragment.get("token_type") || "bearer",
-        expires_in: Number(fragment.get("expires_in") || 3600)
-      };
-      try {
-        session.user = await sb("/auth/v1/user", {}, session.access_token);
-        write(AUTH_STORE, session);
-        history.replaceState({}, document.title, window.location.pathname + window.location.search);
-      } catch (oauthFailure) {
-        session = null;
-        showLandingAuth();
-        showLandingMessage(oauthFailure.message || "Google sign-in could not be completed.", true);
-      }
-    }
-    var saved = session || read(AUTH_STORE, null);
-    if (!saved || !saved.access_token) return;
-    session = saved;
     try {
-      var user = await sb("/auth/v1/user", {}, session.access_token);
-      session.user = user;
-      write(AUTH_STORE, session);
-      await syncCloudChats();
-      if (!sessionStorage.getItem("hiwar.cloud.booted")) {
-        sessionStorage.setItem("hiwar.cloud.booted", "1");
-        window.location.reload();
-        return;
+      var result = await authClient.auth.getSession();
+      if (result.error) throw result.error;
+      session = result.data.session;
+      if (session) {
+        write(AUTH_STORE, session);
+        renderAccount();
+        await syncCloudChats();
+      } else {
+        localStorage.removeItem(AUTH_STORE);
+        renderAccount();
       }
     } catch (err) {
-      try {
-        if (session.refresh_token) {
-          var refreshed = await sb("/auth/v1/token?grant_type=refresh_token", {
-            method: "POST", body: JSON.stringify({ refresh_token: session.refresh_token })
-          }, SUPABASE_KEY);
-          session = refreshed;
-          write(AUTH_STORE, session);
-          await syncCloudChats();
-        } else throw err;
-      } catch (refreshError) {
-        session = null;
-        localStorage.removeItem(AUTH_STORE);
-      }
+      console.warn("Hiwar auth restore:", err.message);
+      session = null;
+      localStorage.removeItem(AUTH_STORE);
+      renderAccount();
+      showLandingAuth();
+      showLandingMessage(err.message || "Could not restore your sign-in. Please try again.", true);
     }
-    renderAccount();
   }
 
   async function syncCloudChats() {
@@ -415,10 +369,17 @@
       "Hiwar is a space for thoughtful conversations, creative exploration, and useful answers — shaped around the way you think.";
   });
   document.getElementById("landingBack").addEventListener("click", showLandingHome);
-  document.getElementById("googleSignIn").addEventListener("click", function () {
-    // Always return OAuth users to the production app, even when testing a local copy.
-    var redirect = encodeURIComponent("https://aymenchatbot.vercel.app/");
-    window.location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" + redirect;
+  document.getElementById("googleSignIn").addEventListener("click", async function () {
+    var button = this; button.disabled = true; showLandingMessage("Connecting to Google...");
+    try {
+      var result = await authClient.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: "https://aymenchatbot.vercel.app/", queryParams: { prompt: "select_account" } }
+      });
+      if (result.error) throw result.error;
+    } catch (err) {
+      showLandingMessage(err.message || "Google sign-in could not be started.", true); button.disabled = false;
+    }
   });
   document.getElementById("landingToggleAuth").addEventListener("click", function () {
     authSignup = !authSignup;
@@ -432,26 +393,21 @@
     var button = document.getElementById("landingAuthSubmit");
     var email = document.getElementById("landingEmail").value.trim();
     var password = document.getElementById("landingPassword").value;
-    button.disabled = true;
-    showLandingMessage("Connecting...");
+    button.disabled = true; showLandingMessage("Connecting...");
     try {
-      var result = await sb(authSignup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", {
-        method: "POST", body: JSON.stringify({ email: email, password: password })
-      }, SUPABASE_KEY);
-      if (authSignup && !result.access_token) {
-        showLandingMessage("Account created. Check your email to confirm it, then sign in.");
-        return;
+      var result = authSignup
+        ? await authClient.auth.signUp({ email: email, password: password })
+        : await authClient.auth.signInWithPassword({ email: email, password: password });
+      if (result.error) throw result.error;
+      if (authSignup && !result.data.session) {
+        showLandingMessage("Account created. Check your email to confirm it, then sign in."); return;
       }
-      session = result;
-      session.user = result.user || await sb("/auth/v1/user", {}, session.access_token);
-      write(AUTH_STORE, session);
-      await syncCloudChats();
-      window.location.reload();
+      session = result.data.session; write(AUTH_STORE, session); renderAccount();
+      await syncCloudChats(); if (landing) landing.style.display = "none";
     } catch (error) {
       showLandingMessage(error.message || "Could not complete sign in.", true);
-    } finally {
-      button.disabled = false;
-    }
+    } finally { button.disabled = false; }
   });
+
   restoreSession();
 })();
