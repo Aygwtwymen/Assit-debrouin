@@ -1,3 +1,78 @@
+// Weather helpers: use live Open-Meteo data instead of asking the language model to guess.
+function weatherCodeArabic(code) {
+  if (code === 0) return "سماء صافية";
+  if ([1, 2, 3].includes(code)) return "غائم جزئياً إلى غائم";
+  if ([45, 48].includes(code)) return "ضباب";
+  if ([51, 53, 55, 56, 57].includes(code)) return "رذاذ";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "أمطار";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "ثلوج";
+  if ([95, 96, 99].includes(code)) return "عواصف رعدية";
+  return "حالة جوية متغيرة";
+}
+
+function isWeatherQuestion(text) {
+  return /(طقس|الطقس|درجة\s*الحرارة|الحرارة اليوم|الجو اليوم|weather|temperature|forecast)/i.test(text || "");
+}
+
+function getWeatherLocation(messages) {
+  const userTexts = messages.filter(m => m && m.role === "user" && typeof m.content === "string").map(m => m.content);
+  const combined = userTexts.join(" ");
+  if (/تاجنانت|تاجننت|تاجنانة/i.test(combined)) return "Tadjenanet, Mila, Algeria";
+  if (/شلغوم\s*العيد/i.test(combined)) return "Chelghoum El Aid, Mila, Algeria";
+  if (/فرجيوة/i.test(combined)) return "Ferdjioua, Mila, Algeria";
+
+  for (let i = userTexts.length - 1; i >= 0; i--) {
+    const value = userTexts[i].trim();
+    const match = value.match(/(?:في|ب|ولاية|مدينة)\s+([\p{L}\s'-]{2,60})/u);
+    if (match) {
+      const place = match[1].replace(/(اليوم|حاليا|الآن|من فضلك).*$/i, "").trim();
+      if (place && !/^(الطقس|درجة الحرارة|الجو)$/i.test(place)) return place + ", Algeria";
+    }
+  }
+  return "";
+}
+
+async function fetchWeather(location) {
+  const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(location) + "&count=1&language=ar&format=json";
+  const geoResponse = await fetch(geoUrl);
+  if (!geoResponse.ok) throw new Error("Weather geocoding unavailable");
+  const geoData = await geoResponse.json();
+  const place = geoData && geoData.results && geoData.results[0];
+  if (!place) return null;
+
+  const params = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    current: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    forecast_days: "1",
+    timezone: "auto"
+  });
+  const weatherResponse = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString());
+  if (!weatherResponse.ok) throw new Error("Weather forecast unavailable");
+  const data = await weatherResponse.json();
+  if (!data.current) throw new Error("Weather data missing");
+  const current = data.current;
+  const daily = data.daily || {};
+  const name = [place.name, place.admin1, place.country].filter(Boolean).join("، ");
+  const currentTime = String(current.time || "").replace("T", " ");
+  const max = daily.temperature_2m_max && daily.temperature_2m_max[0];
+  const min = daily.temperature_2m_min && daily.temperature_2m_min[0];
+  const rain = daily.precipitation_probability_max && daily.precipitation_probability_max[0];
+  return [
+    "الطقس في " + name + ":",
+    "- درجة الحرارة الحالية: " + current.temperature_2m + "°م.",
+    "- الحالة: " + weatherCodeArabic(current.weather_code) + ".",
+    "- المحسوسة: " + current.apparent_temperature + "°م.",
+    "- أعلى درجة متوقعة اليوم: " + (max == null ? "غير متاحة" : max + "°م") + ".",
+    "- أدنى درجة متوقعة اليوم: " + (min == null ? "غير متاحة" : min + "°م") + ".",
+    "- احتمال هطول الأمطار اليوم: " + (rain == null ? "غير متاح" : rain + "%") + ".",
+    "- الرطوبة: " + current.relative_humidity_2m + "%؛ سرعة الرياح: " + current.wind_speed_10m + " كم/س.",
+    "- وقت تحديث القراءة: " + currentTime + " (التوقيت المحلي للموقع).",
+    "المصدر: Open-Meteo (بيانات الطقس والتوقعات)."
+  ].join("\\n");
+}
+
 // Vercel Serverless Function — Gemini proxy.
 // The API key is read only from Vercel Environment Variables and is never
 // returned to the browser. Frontend sends an array of { role, content }.
@@ -107,6 +182,33 @@ module.exports = async function handler(req, res) {
 
     if (!contents.length || contents[contents.length - 1].role !== "user") {
       return res.status(400).json({ error: { message: "A user message is required." } });
+    }
+
+    // Handle weather with a real data provider; never let Gemini invent live temperatures.
+    const latestUserText = [...messages].reverse().find(m => m && m.role === "user" && typeof m.content === "string");
+    if (latestUserText && isWeatherQuestion(latestUserText.content)) {
+      const location = getWeatherLocation(messages);
+      if (!location) {
+        return res.status(200).json({
+          choices: [{ message: { role: "assistant", content: "ما المدينة أو المنطقة التي تريد معرفة الطقس فيها؟" } }]
+        });
+      }
+      try {
+        const weatherAnswer = await fetchWeather(location);
+        if (!weatherAnswer) {
+          return res.status(200).json({
+            choices: [{ message: { role: "assistant", content: "لم أتمكن من تحديد هذا الموقع. اكتب اسم المدينة أو البلدية والولاية." } }]
+          });
+        }
+        return res.status(200).json({
+          choices: [{ message: { role: "assistant", content: weatherAnswer } }]
+        });
+      } catch (weatherError) {
+        console.error("Weather lookup error:", weatherError && weatherError.message);
+        return res.status(502).json({
+          error: { message: "تعذر جلب بيانات الطقس الآن. حاول مجدداً بعد قليل." }
+        });
+      }
     }
 
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
