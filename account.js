@@ -219,9 +219,11 @@
   async function restoreSession() {
     // Supabase returns OAuth tokens in the URL fragment after Google sign-in.
     var fragment = new URLSearchParams(window.location.hash.slice(1));
-    var oauthError = fragment.get("error_description") || fragment.get("error");
+    var query = new URLSearchParams(window.location.search);
+    var oauthError = fragment.get("error_description") || fragment.get("error") ||
+      query.get("error_description") || query.get("error");
     if (oauthError) {
-      history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      history.replaceState({}, document.title, window.location.pathname);
       showLandingAuth();
       showLandingMessage(oauthError, true);
     }
@@ -414,7 +416,8 @@
   });
   document.getElementById("landingBack").addEventListener("click", showLandingHome);
   document.getElementById("googleSignIn").addEventListener("click", function () {
-    var redirect = encodeURIComponent(window.location.origin + window.location.pathname);
+    // Always return OAuth users to the production app, even when testing a local copy.
+    var redirect = encodeURIComponent("https://aymenchatbot.vercel.app/");
     window.location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" + redirect;
   });
   document.getElementById("landingToggleAuth").addEventListener("click", function () {
