@@ -136,8 +136,7 @@
         session = data;
         write(AUTH_STORE, session);
         await syncCloudChats();
-        renderAccount();
-        setMessage(label("تم تسجيل الدخول ومزامنة المحادثات.", "Signed in and conversations synced."));
+        window.location.reload();
       } catch (err) {
         setMessage(err.message || label("تعذر إكمال العملية.", "Could not complete the request."), true);
       } finally {
@@ -224,6 +223,11 @@
       session.user = user;
       write(AUTH_STORE, session);
       await syncCloudChats();
+      if (!sessionStorage.getItem("hiwar.cloud.booted")) {
+        sessionStorage.setItem("hiwar.cloud.booted", "1");
+        window.location.reload();
+        return;
+      }
     } catch (err) {
       try {
         if (session.refresh_token) {
