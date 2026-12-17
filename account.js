@@ -1,0 +1,341 @@
+/* Hiwar account, cloud conversations, and user-controlled memory.
+   Uses only the Supabase publishable key in the browser; RLS protects all user data. */
+(function () {
+  "use strict";
+
+  var SUPABASE_URL = "https://uvugbolmnevjkmfcjiyo.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_ts7TWcza7HXvfvBPWxtvdA_XPUTGwZo";
+  var AUTH_STORE = "hiwar.auth.v1";
+  var MAP_STORE = "hiwar.cloud.map.v1";
+  var session = null;
+  var syncTimer = null;
+  var syncing = false;
+  var queued = false;
+
+  function read(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; }
+    catch (e) { return fallback; }
+  }
+  function write(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+  function authHeaders(token) {
+    return { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + (token || SUPABASE_KEY), "Content-Type": "application/json" };
+  }
+  async function sb(path, options, token) {
+    options = options || {};
+    options.headers = Object.assign({}, authHeaders(token || (session && session.access_token)), options.headers || {});
+    var response = await fetch(SUPABASE_URL + path, options);
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok) {
+      var message = data.msg || data.message || data.error_description || data.error || "Request failed.";
+      throw new Error(typeof message === "string" ? message : "Request failed.");
+    }
+    return data;
+  }
+  function currentLanguage() { return document.documentElement.lang === "ar" || document.documentElement.dir === "rtl"; }
+  function label(ar, en) { return currentLanguage() ? ar : en; }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 3 | 8)).toString(16);
+    });
+  }
+
+  var backdrop = document.createElement("div");
+  backdrop.className = "account-backdrop";
+  backdrop.id = "accountBackdrop";
+  backdrop.innerHTML =
+    '<section class="account-panel" role="dialog" aria-modal="true" aria-labelledby="accountTitle">' +
+      '<div class="account-head"><h2 id="accountTitle">Hiwar account</h2><button class="account-close" id="accountClose" type="button" aria-label="Close">×</button></div>' +
+      '<div id="accountContent"></div>' +
+    '</section>';
+  document.body.appendChild(backdrop);
+  var content = document.getElementById("accountContent");
+  var accountButton = document.getElementById("accountBtn");
+
+  function openPanel() { renderAccount(); backdrop.classList.add("open"); }
+  function closePanel() { backdrop.classList.remove("open"); }
+  accountButton.addEventListener("click", openPanel);
+  document.getElementById("accountClose").addEventListener("click", closePanel);
+  backdrop.addEventListener("click", function (e) { if (e.target === backdrop) closePanel(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePanel(); });
+
+  function setMessage(message, isError) {
+    var node = document.getElementById("accountMessage");
+    if (!node) return;
+    node.textContent = message || "";
+    node.style.color = isError ? "var(--danger)" : "var(--muted)";
+  }
+
+  function renderAccount() {
+    accountButton.textContent = session && session.user ? (session.user.email || label("حسابي", "Account")) : label("دخول", "Sign in");
+    if (!session || !session.user) {
+      content.innerHTML =
+        '<p class="account-muted">' + label("سجّل الدخول لحفظ محادثاتك وذكرياتك على حسابك والوصول إليها من أجهزة مختلفة.", "Sign in to keep your conversations and memories with your account, across devices.") + '</p>' +
+        '<form class="account-form" id="authForm">' +
+          '<input id="authEmail" type="email" autocomplete="email" required maxlength="254" placeholder="' + label("البريد الإلكتروني", "Email address") + '">' +
+          '<input id="authPassword" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="' + label("كلمة المرور (8 أحرف على الأقل)", "Password (at least 8 characters)") + '">' +
+          '<button class="account-primary" id="authSubmit" type="submit">' + label("تسجيل الدخول", "Sign in") + '</button>' +
+        '</form>' +
+        '<div class="account-switch"><button class="account-secondary" id="showSignup" type="button">' + label("إنشاء حساب جديد", "Create account") + '</button><button class="account-secondary" id="showSignin" type="button">' + label("لدي حساب", "I have an account") + '</button></div>' +
+        '<p class="account-message" id="accountMessage" aria-live="polite"></p>';
+      bindAuthForm(false);
+      return;
+    }
+
+    content.innerHTML =
+      '<div class="account-user"><strong>' + escapeHtml(session.user.email || "") + '</strong><button class="account-secondary" id="signOut" type="button">' + label("تسجيل الخروج", "Sign out") + '</button></div>' +
+      '<p class="account-muted">' + label("محادثاتك المتزامنة تُحفظ في حسابك. الذكريات هنا لا تُضاف تلقائياً؛ أنت من يختار ما تحفظه ويمكنك حذفه في أي وقت.", "Your chats sync to your account. Memories are not added automatically: you choose what to save and can delete them at any time.") + '</p>' +
+      '<div class="memory-section"><h3>' + label("ذاكرة حوار", "Hiwar memory") + '</h3>' +
+        '<form class="memory-form" id="memoryForm">' +
+          '<textarea id="memoryText" maxlength="4000" required placeholder="' + label("اكتب معلومة تريد من حوار تذكّرها...", "Add something you want Hiwar to remember...") + '"></textarea>' +
+          '<select id="memoryCategory"><option value="general">' + label("عام", "General") + '</option><option value="preference">' + label("تفضيل", "Preference") + '</option><option value="interest">' + label("اهتمام", "Interest") + '</option><option value="goal">' + label("هدف", "Goal") + '</option><option value="project">' + label("مشروع", "Project") + '</option><option value="context">' + label("سياق", "Context") + '</option></select>' +
+          '<button class="account-primary" type="submit">' + label("حفظ في الذاكرة", "Save memory") + '</button>' +
+        '</form><div class="memory-list" id="memoryList"></div></div>' +
+      '<p class="account-message" id="accountMessage" aria-live="polite"></p>';
+    document.getElementById("signOut").addEventListener("click", signOut);
+    document.getElementById("memoryForm").addEventListener("submit", saveMemory);
+    loadMemories();
+  }
+
+  function bindAuthForm(signup) {
+    var form = document.getElementById("authForm");
+    var submit = document.getElementById("authSubmit");
+    document.getElementById("showSignup").addEventListener("click", function () {
+      signup = true;
+      submit.textContent = label("إنشاء الحساب", "Create account");
+      document.getElementById("authPassword").autocomplete = "new-password";
+    });
+    document.getElementById("showSignin").addEventListener("click", function () {
+      signup = false;
+      submit.textContent = label("تسجيل الدخول", "Sign in");
+      document.getElementById("authPassword").autocomplete = "current-password";
+    });
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var email = document.getElementById("authEmail").value.trim();
+      var password = document.getElementById("authPassword").value;
+      submit.disabled = true;
+      setMessage(label("جارٍ الاتصال...", "Connecting..."));
+      try {
+        var data;
+        if (signup) {
+          data = await sb("/auth/v1/signup", { method: "POST", body: JSON.stringify({ email: email, password: password }) }, SUPABASE_KEY);
+          if (!data.access_token) {
+            setMessage(label("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.", "Account created. Check your email to confirm it, then sign in."));
+            return;
+          }
+        } else {
+          data = await sb("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email: email, password: password }) }, SUPABASE_KEY);
+        }
+        session = data;
+        write(AUTH_STORE, session);
+        await syncCloudChats();
+        renderAccount();
+        setMessage(label("تم تسجيل الدخول ومزامنة المحادثات.", "Signed in and conversations synced."));
+      } catch (err) {
+        setMessage(err.message || label("تعذر إكمال العملية.", "Could not complete the request."), true);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  async function signOut() {
+    try { if (session && session.access_token) await sb("/auth/v1/logout", { method: "POST" }); }
+    catch (e) { /* local sign-out still clears this browser session */ }
+    session = null;
+    localStorage.removeItem(AUTH_STORE);
+    renderAccount();
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  async function loadMemories() {
+    if (!session) return;
+    try {
+      var rows = await sb("/rest/v1/memories?select=id,content,category,updated_at&order=updated_at.desc&limit=100");
+      var list = document.getElementById("memoryList");
+      if (!list) return;
+      list.innerHTML = "";
+      if (!rows.length) {
+        list.innerHTML = '<p class="account-muted">' + label("لا توجد ذكريات محفوظة بعد.", "No saved memories yet.") + '</p>';
+        return;
+      }
+      rows.forEach(function (memory) {
+        var item = document.createElement("div");
+        item.className = "memory-item";
+        var text = document.createElement("p");
+        var category = document.createElement("small");
+        category.textContent = memory.category;
+        text.appendChild(category);
+        text.appendChild(document.createTextNode(memory.content));
+        var remove = document.createElement("button");
+        remove.className = "memory-delete";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", label("حذف الذكرى", "Delete memory"));
+        remove.addEventListener("click", async function () {
+          if (!window.confirm(label("حذف هذه الذكرى؟", "Delete this memory?"))) return;
+          try {
+            await sb("/rest/v1/memories?id=eq." + encodeURIComponent(memory.id), { method: "DELETE" });
+            loadMemories();
+          } catch (err) { setMessage(err.message, true); }
+        });
+        item.appendChild(text);
+        item.appendChild(remove);
+        list.appendChild(item);
+      });
+    } catch (err) { setMessage(err.message, true); }
+  }
+
+  async function saveMemory(e) {
+    e.preventDefault();
+    var text = document.getElementById("memoryText").value.trim();
+    var category = document.getElementById("memoryCategory").value;
+    if (!text) return;
+    try {
+      await sb("/rest/v1/memories", {
+        method: "POST",
+        headers: { "Prefer": "return=minimal" },
+        body: JSON.stringify({ user_id: session.user.id, content: text, category: category })
+      });
+      document.getElementById("memoryText").value = "";
+      setMessage(label("حُفظت الذكرى.", "Memory saved."));
+      loadMemories();
+    } catch (err) { setMessage(err.message, true); }
+  }
+
+  async function restoreSession() {
+    var saved = read(AUTH_STORE, null);
+    if (!saved || !saved.access_token) return;
+    session = saved;
+    try {
+      var user = await sb("/auth/v1/user", {}, session.access_token);
+      session.user = user;
+      write(AUTH_STORE, session);
+      await syncCloudChats();
+    } catch (err) {
+      try {
+        if (session.refresh_token) {
+          var refreshed = await sb("/auth/v1/token?grant_type=refresh_token", {
+            method: "POST", body: JSON.stringify({ refresh_token: session.refresh_token })
+          }, SUPABASE_KEY);
+          session = refreshed;
+          write(AUTH_STORE, session);
+          await syncCloudChats();
+        } else throw err;
+      } catch (refreshError) {
+        session = null;
+        localStorage.removeItem(AUTH_STORE);
+      }
+    }
+    renderAccount();
+  }
+
+  async function syncCloudChats() {
+    if (!session || !session.user || syncing) { queued = true; return; }
+    syncing = true;
+    try {
+      var saved = read("hiwar.v1", {});
+      var chats = Array.isArray(saved.chats) ? saved.chats : [];
+      var map = read(MAP_STORE, {});
+      // Pull cloud history first and merge without discarding local-only conversations.
+      var remote = await sb("/rest/v1/conversations?select=id,title,created_at,updated_at&order=updated_at.desc&limit=100");
+      for (var i = 0; i < remote.length; i++) {
+        var row = remote[i];
+        var existing = chats.find(function (c) { return c.cloudId === row.id || c.id === row.id; });
+        if (!existing) {
+          var msgs = await sb("/rest/v1/messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(row.id) + "&order=created_at.asc&limit=500");
+          existing = { id: row.id, cloudId: row.id, title: row.title, updated: Date.parse(row.updated_at) || Date.now(), messages: msgs.map(function (m) { return { role: m.role, content: m.content, cloudId: m.id }; }) };
+          chats.push(existing);
+          map[existing.id] = { cloudId: row.id, synced: msgs.length };
+        } else {
+          existing.cloudId = row.id;
+          map[existing.id] = map[existing.id] || { cloudId: row.id, synced: (existing.messages || []).length };
+        }
+      }
+      saved.chats = chats;
+      write("hiwar.v1", saved);
+      write(MAP_STORE, map);
+      // Push local conversations and only messages not yet synchronized.
+      for (var j = 0; j < chats.length; j++) {
+        var chat = chats[j];
+        if (!chat.messages || !chat.messages.length) continue;
+        var mapping = map[chat.id] || {};
+        if (!mapping.cloudId) {
+          mapping.cloudId = chat.cloudId || uuid();
+          mapping.synced = 0;
+          map[chat.id] = mapping;
+          chat.cloudId = mapping.cloudId;
+          write(MAP_STORE, map);
+          write("hiwar.v1", saved);
+        }
+        await sb("/rest/v1/conversations?on_conflict=id", {
+          method: "POST",
+          headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ id: mapping.cloudId, user_id: session.user.id, title: chat.title || "New chat", updated_at: new Date(chat.updated || Date.now()).toISOString() })
+        });
+        var start = mapping.synced || 0;
+        var pending = chat.messages.slice(start);
+        for (var k = 0; k < pending.length; k++) {
+          var message = pending[k];
+          if (!message.cloudId) {
+            message.cloudId = uuid();
+            write("hiwar.v1", saved);
+          }
+          await sb("/rest/v1/messages?on_conflict=id", {
+            method: "POST",
+            headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({ id: message.cloudId, conversation_id: mapping.cloudId, user_id: session.user.id, role: message.role, content: message.content })
+          });
+          mapping.synced = start + k + 1;
+          write(MAP_STORE, map);
+        }
+      }
+      write("hiwar.v1", saved);
+    } catch (err) {
+      console.warn("Hiwar cloud sync:", err.message);
+    } finally {
+      syncing = false;
+      if (queued) { queued = false; scheduleSync(); }
+    }
+  }
+
+  function scheduleSync() {
+    if (!session) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncCloudChats, 700);
+  }
+
+  // Keep the existing local history as a resilient cache while syncing changes to the cloud.
+  var originalSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    originalSetItem.call(this, key, value);
+    if (key === "hiwar.v1") scheduleSync();
+  };
+
+  // Attach the signed-in access token to the existing chat request. Guest chat remains unchanged.
+  var nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    init = init || {};
+    var url = typeof input === "string" ? input : (input && input.url) || "";
+    if (session && session.access_token && url.indexOf("/api/chat") !== -1 && typeof init.body === "string") {
+      try {
+        var payload = JSON.parse(init.body);
+        if (Array.isArray(payload)) init.body = JSON.stringify({ messages: payload, accessToken: session.access_token });
+        else if (payload && typeof payload === "object") {
+          payload.accessToken = session.access_token;
+          init.body = JSON.stringify(payload);
+        }
+      } catch (e) { /* preserve original request if it is not JSON */ }
+    }
+    return nativeFetch(input, init);
+  };
+
+  restoreSession();
+})();
