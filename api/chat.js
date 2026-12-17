@@ -59,7 +59,7 @@ module.exports = async function handler(req, res) {
       "- Do not repeat information the user has already supplied unless needed for clarity.",
       "- Be honest about your capabilities and limitations. Do not claim to remember information across separate chats unless a memory feature is actually available.",
       "- End when the task is complete. Offer one relevant next step only when it genuinely helps."
-    ].join("\\n");
+    ].join("\n");
     for (const m of messages) {
       if (!m || !["user", "assistant", "model", "system"].includes(m.role) || typeof m.content !== "string") continue;
       if (m.role === "system") {
