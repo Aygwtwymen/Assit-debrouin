@@ -40,7 +40,7 @@ public class Server {
     static final Map<String, Deque<Long>> HITS = new ConcurrentHashMap<>();
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
     static final int MAX_BODY = 200_000;
-    static final int RATE_LIMIT_PER_MINUTE = 30;
+    static final int RATE_LIMIT_PER_MINUTE = 12;
 
     static volatile String apiKey;
     static String apiUrl, model, systemPrompt;
@@ -57,7 +57,7 @@ public class Server {
         int port = Integer.parseInt(env("PORT", "3000"));
 
         if (apiKey.isEmpty()) {
-            System.out.println("No API key yet. Open the page in your browser and paste your free key there.");
+            System.out.println("ERROR: GROQ_API_KEY is not configured. Set it in the hosting environment before accepting public traffic.");
         }
         if (!Files.exists(Paths.get("index.html"))) {
             System.err.println("index.html not found. Run the server from the project folder.");
@@ -156,7 +156,7 @@ public class Server {
                 return;
             }
             if (apiKey.isEmpty()) {
-                sendJson(ex, 503, error("Add your API key first (see the setup box on the page)."));
+                sendJson(ex, 503, error("The AI service is temporarily unavailable. Please try again later."));
                 return;
             }
             if (!allow(clientIp(ex))) {
