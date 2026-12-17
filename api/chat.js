@@ -17,16 +17,16 @@ function isWeatherQuestion(text) {
 function getWeatherLocation(messages) {
   const userTexts = messages.filter(m => m && m.role === "user" && typeof m.content === "string").map(m => m.content);
   const combined = userTexts.join(" ");
-  if (/تاجنانت|تاجننت|تاجنانة/i.test(combined)) return "Tadjenanet, Mila, Algeria";
-  if (/شلغوم\s*العيد/i.test(combined)) return "Chelghoum El Aid, Mila, Algeria";
-  if (/فرجيوة/i.test(combined)) return "Ferdjioua, Mila, Algeria";
+  if (/تاجنانت|تاجننت|تاجنانة/i.test(combined)) return "Tadjenanet";
+  if (/شلغوم\s*العيد/i.test(combined)) return "Chelghoum El Aid";
+  if (/فرجيوة/i.test(combined)) return "Ferdjioua";
 
   for (let i = userTexts.length - 1; i >= 0; i--) {
     const value = userTexts[i].trim();
     const match = value.match(/(?:في|ب|ولاية|مدينة)\s+([\p{L}\s'-]{2,60})/u);
     if (match) {
       const place = match[1].replace(/(اليوم|حاليا|الآن|من فضلك).*$/i, "").trim();
-      if (place && !/^(الطقس|درجة الحرارة|الجو)$/i.test(place)) return place + ", Algeria";
+      if (place && !/^(الطقس|درجة الحرارة|الجو)$/i.test(place)) return place;
     }
   }
   return "";
@@ -70,7 +70,7 @@ async function fetchWeather(location) {
     "- الرطوبة: " + current.relative_humidity_2m + "%؛ سرعة الرياح: " + current.wind_speed_10m + " كم/س.",
     "- وقت تحديث القراءة: " + currentTime + " (التوقيت المحلي للموقع).",
     "المصدر: Open-Meteo (بيانات الطقس والتوقعات)."
-  ].join("\\n");
+  ].join("\n");
 }
 
 // Vercel Serverless Function — Gemini proxy.
@@ -185,8 +185,10 @@ module.exports = async function handler(req, res) {
     }
 
     // Handle weather with a real data provider; never let Gemini invent live temperatures.
-    const latestUserText = [...messages].reverse().find(m => m && m.role === "user" && typeof m.content === "string");
-    if (latestUserText && isWeatherQuestion(latestUserText.content)) {
+    const recentUserMessages = messages.filter(m => m && m.role === "user" && typeof m.content === "string").slice(-8);
+    const latestUserText = recentUserMessages[recentUserMessages.length - 1];
+    const weatherContextActive = recentUserMessages.some(m => isWeatherQuestion(m.content));
+    if (latestUserText && weatherContextActive) {
       const location = getWeatherLocation(messages);
       if (!location) {
         return res.status(200).json({
