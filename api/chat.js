@@ -10,6 +10,15 @@ function weatherCodeArabic(code) {
   return "حالة جوية متغيرة";
 }
 
+function shouldUseWebSearch(messages) {
+  const recent = messages
+    .filter(m => m && m.role === "user" && typeof m.content === "string")
+    .slice(-5)
+    .map(m => m.content);
+  const searchIntent = /(?:ابحث|ابحثي|بحث(?:اً|ا)? عن|على الإنترنت|على الانترنت|في الإنترنت|مصادر موثوقة|مصدر موثوق|مراجع حديثة|آخر الأخبار|اخر الاخبار|الأخبار اليوم|الاخبار اليوم|آخر المستجدات|احدث|أحدث|الأحدث|حالياً|حاليا|في الوقت الحالي|اليوم|هذا الأسبوع|هذا الشهر|آخر تحديث|سعر اليوم|current|latest|recent|today|this week|news|search the web|search online|look up|sources|references)/i;
+  return recent.some(text => searchIntent.test(text));
+}
+
 function isWeatherQuestion(text) {
   return /(طقس|الطقس|درجة\s*الحرارة|الحرارة اليوم|الجو اليوم|weather|temperature|forecast)/i.test(text || "");
 }
@@ -214,6 +223,10 @@ module.exports = async function handler(req, res) {
     }
 
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const useWebSearch = shouldUseWebSearch(messages);
+    if (useWebSearch) {
+      systemText += "\\n\\nWEB SEARCH RULES\\n- The user needs up-to-date or sourced information. Use Google Search grounding before answering.\\n- Clearly distinguish what sources report from your own explanation.\\n- Never invent citations or imply that a search succeeded if no search sources were returned.\\n- If sources disagree or evidence is limited, explain that plainly.";
+    }
     const upstream = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
       {
@@ -225,8 +238,7 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemText }] },
           contents,
-          // Gemini can decide when fresh web grounding is useful; it is not forced on every turn.
-          // Search grounding is intentionally disabled here until its project quota is verified.
+          ...(useWebSearch ? { tools: [{ googleSearch: {} }] } : {}),
           generationConfig: { temperature: 0.55, maxOutputTokens: 4096 }
         })
       }
@@ -239,7 +251,9 @@ module.exports = async function handler(req, res) {
       const status = upstream.status === 429 ? 429 : upstream.status === 401 || upstream.status === 403 ? 503 : 502;
       return res.status(status).json({
         error: { message: status === 429
-          ? "Hiwar is busy right now. Please wait a moment and try again."
+          ? (useWebSearch
+              ? "البحث على الإنترنت غير متاح مؤقتاً بسبب حدود الاستخدام. حاول مجدداً بعد قليل."
+              : "Hiwar is busy right now. Please wait a moment and try again.")
           : "The AI service could not complete the request. Please check the server configuration and try again." }
       });
     }
@@ -262,7 +276,8 @@ module.exports = async function handler(req, res) {
         const title = String(web.title || web.uri).replace(/[\[\]\r\n]/g, " ").trim();
         sources.push("- [" + title + "](" + web.uri + ")");
       }
-      if (sources.length) answer += "\n\n**Sources**\n" + sources.join("\n");
+      if (sources.length) answer += "\n\n**المصادر**\n" + sources.join("\n");
+      else if (useWebSearch) answer += "\n\n(لم تُرجع عملية البحث مصادر ويب قابلة للإرفاق.)";
     }
     if (!answer) {
       return res.status(502).json({ error: { message: "The AI returned an empty response. Please try again." } });
