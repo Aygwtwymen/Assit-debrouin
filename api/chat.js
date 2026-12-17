@@ -225,7 +225,14 @@ module.exports = async function handler(req, res) {
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     const useWebSearch = shouldUseWebSearch(messages);
     if (useWebSearch) {
-      systemText += "\\n\\nWEB SEARCH RULES\\n- The user needs up-to-date or sourced information. Use Google Search grounding before answering.\\n- Clearly distinguish what sources report from your own explanation.\\n- Never invent citations or imply that a search succeeded if no search sources were returned.\\n- If sources disagree or evidence is limited, explain that plainly.";
+      systemText += [
+        "",
+        "WEB SEARCH RULES",
+        "- The user needs up-to-date or sourced information. Use Google Search grounding before answering.",
+        "- Clearly distinguish what sources report from your own explanation.",
+        "- Never invent citations or imply that a search succeeded if no search sources were returned.",
+        "- If sources disagree or evidence is limited, explain that plainly."
+      ].join("\n");
     }
     const upstream = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
