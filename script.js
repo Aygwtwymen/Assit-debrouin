@@ -645,18 +645,56 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     }
   }
   function speakVoiceReply(text) {
-    if (!voiceMode || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
+    if (!voiceMode) return;
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+      showError(state.lang === "ar" ? "متصفحك لا يدعم إخراج الصوت. جرّب Chrome أو Edge." : "Your browser does not support speech output. Try Chrome or Edge.");
+      if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 900);
+      return;
+    }
+
+    var synth = window.speechSynthesis;
+    synth.cancel();
+    synth.resume();
+
     var utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = state.lang === "ar" ? "ar-DZ" : "en-US";
-    utterance.rate = 1;
-    utterance.onend = function () {
-      if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 350);
+    var wantedLang = state.lang === "ar" ? "ar" : "en";
+    var voices = synth.getVoices ? synth.getVoices() : [];
+    var selectedVoice = voices.find(function (voice) {
+      return (voice.lang || "").toLowerCase().replace("_", "-").indexOf(wantedLang) === 0;
+    });
+    if (selectedVoice) utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice ? selectedVoice.lang : (state.lang === "ar" ? "ar" : "en-US");
+    utterance.rate = 0.96;
+    utterance.pitch = 1;
+    var finished = false;
+    function resumeListening(delay) {
+      if (finished) return;
+      finished = true;
+      if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, delay);
+    }
+    utterance.onend = function () { resumeListening(350); };
+    utterance.onerror = function (event) {
+      console.warn("Hiwar speech output error:", event && event.error);
+      showError(state.lang === "ar" ? "تعذر تشغيل الرد الصوتي. تحقق من صوت المتصفح ثم أعد المحاولة." : "Could not play the voice reply. Check your browser audio settings and try again.");
+      resumeListening(900);
     };
-    utterance.onerror = function () {
-      if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 700);
+    utterance.onstart = function () {
+      if (voiceRestartTimer) clearTimeout(voiceRestartTimer);
+      voiceRestartTimer = null;
     };
-    window.speechSynthesis.speak(utterance);
+
+    // Some Chromium builds need a short pause after cancel() before a new utterance.
+    setTimeout(function () {
+      if (!voiceMode) return;
+      try {
+        synth.resume();
+        synth.speak(utterance);
+      } catch (err) {
+        console.warn("Hiwar speech output failed:", err);
+        showError(state.lang === "ar" ? "تعذر تشغيل الرد الصوتي في هذا المتصفح." : "Voice playback failed in this browser.");
+        resumeListening(900);
+      }
+    }, 120);
   }
 
   function bind() {
