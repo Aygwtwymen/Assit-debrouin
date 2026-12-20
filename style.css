@@ -206,3 +206,43 @@ body.hiwar-authenticated .app-frame{visibility:visible;opacity:1;pointer-events:
 @keyframes landingIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
 @keyframes landingOrbit{to{transform:rotate(360deg)}}
 @media(max-width:560px){.landing-auth{padding:26px 20px}.landing-center h1{font-size:3.7rem}.landing-description{font-size:.9rem}.landing-screen::before{left:-180px}.landing-screen::after{right:-260px}}
+
+/* ---------- Mobile layout (phones) ---------- */
+@media(max-width:600px){
+  .app-frame{padding:6px;gap:6px}
+  .topbar{height:54px;padding:0 10px;gap:8px;border-radius:15px}
+  .top-brand{gap:7px;flex-shrink:0}
+  .top-brand .logo{width:29px;height:29px}
+  .top-brand span{font-size:.98rem}
+  .top-actions{gap:6px;min-width:0}
+  .round-btn{height:34px;min-width:34px;padding:0 8px;font-size:.78rem;white-space:nowrap}
+  #accountBtn{max-width:104px;overflow:hidden;text-overflow:ellipsis}
+  .bar{height:43px;padding-inline:10px;gap:8px}
+  .assistant-status{font-size:.68rem;gap:5px;white-space:nowrap}
+  .bar-title{max-width:38%;font-size:.74rem}
+  .hero{padding:16px 12px}
+  .hero h1{font-size:1.38rem;line-height:1.35}
+  .chips{flex-direction:column;align-items:stretch}
+  .chip{text-align:center}
+  .stream{padding:14px 10px 20px}
+  .dock{padding:6px 8px 8px}
+  .composer{border-radius:16px;padding:9px 10px 7px}
+  .composer-hint{display:none}
+  .composer-bottom{justify-content:flex-end}
+  .fine{font-size:.62rem;text-align:center}
+  .sidebar{width:min(300px,86vw)}
+  .landing-screen{padding:24px 16px}
+  .landing-mark{width:54px;height:54px;margin-bottom:20px}
+  .landing-eyebrow{letter-spacing:.16em;line-height:1.7}
+  .landing-center h1{font-size:3.1rem}
+  .landing-actions{flex-direction:column;align-items:stretch;margin-top:26px}
+  .landing-primary,.landing-secondary{width:100%}
+  .landing-footnote{margin-top:30px;line-height:1.7}
+  .landing-auth{padding:24px 18px;border-radius:20px}
+}
+@media(max-width:380px){
+  .top-brand span{display:none}
+  #accountBtn{max-width:82px}
+  .status-live{display:none}
+  .landing-center h1{font-size:2.7rem}
+}
