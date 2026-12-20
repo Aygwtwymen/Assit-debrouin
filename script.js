@@ -725,6 +725,17 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   var setupForm = $("setup");
   if (setupForm) setupForm.hidden = true;
 
+  window.addEventListener("hiwar:cloud-sync", function () {
+    load();
+    if (!active() && state.chats.length) {
+      state.activeId = state.chats.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); })[0].id;
+      save();
+    }
+    renderSidebar();
+    renderThread();
+    applyLang();
+  });
+
   // ---------- init ----------
   load();
   applyTheme();
