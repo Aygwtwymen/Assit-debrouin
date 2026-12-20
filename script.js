@@ -171,6 +171,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   var el = {
     thread: $("thread"), stream: $("stream"), chips: $("chips"), list: $("chatList"),
     input: $("input"), send: $("send"), error: $("error"), title: $("chatTitle"),
+    imageInput: $("imageInput"), imageButton: $("imageButton"), imagePreview: $("imagePreview"),
     newChat: $("newChat"), themeBtn: $("themeBtn"), langBtn: $("langBtn"),
     openSide: $("openSide"), closeSide: $("closeSide"), scrim: $("scrim")
   };
@@ -279,7 +280,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     return img;
   }
 
-  function addMessage(role, content) {
+  function addMessage(role, content, image) {
     var wrap = document.createElement("div");
     wrap.className = "msg " + role;
     var body = document.createElement("div");
@@ -292,7 +293,12 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       wrap.appendChild(col);
       body.innerHTML = window.renderMarkdown(content || "", t("copy"));
     } else {
-      body.textContent = content;
+      body.textContent = content || "";
+      if (image && image.dataUrl) {
+        var imageEl = document.createElement("img");
+        imageEl.className = "message-image"; imageEl.src = image.dataUrl; imageEl.alt = "User attached image";
+        imageEl.loading = "lazy"; body.appendChild(imageEl);
+      }
       wrap.appendChild(body);
     }
     el.stream.appendChild(wrap);
@@ -330,7 +336,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     el.thread.classList.toggle("has-messages", msgs.length > 0);
     el.title.textContent = chat && chat.title ? chat.title : "";
     msgs.forEach(function (m, i) {
-      var o = addMessage(m.role, m.content);
+      var o = addMessage(m.role, m.content, m.image);
       if (m.role === "assistant") addActions(o, m.content, i === msgs.length - 1);
     });
     scrollDown(true);
@@ -437,14 +443,28 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     request(chat);
   }
 
+  var pendingImage = null;
+  function updateImagePreview() {
+    if (!el.imagePreview) return;
+    el.imagePreview.innerHTML = "";
+    if (!pendingImage) { el.imagePreview.hidden = true; return; }
+    el.imagePreview.hidden = false;
+    var img = document.createElement("img"); img.src = pendingImage.dataUrl; img.alt = "Selected image";
+    var remove = document.createElement("button"); remove.type = "button"; remove.className = "remove-image"; remove.textContent = "×"; remove.setAttribute("aria-label", "Remove image");
+    remove.addEventListener("click", function () { pendingImage = null; if (el.imageInput) el.imageInput.value = ""; updateImagePreview(); });
+    el.imagePreview.appendChild(img); el.imagePreview.appendChild(remove);
+  }
+
   function send(text) {
     text = (text || "").trim();
-    if (!text || phase !== "idle") return;
+    if ((!text && !pendingImage) || phase !== "idle") return;
     var chat = active();
     if (!chat) { newChat(); chat = active(); }
     showError("");
-    chat.messages.push({ role: "user", content: text });
-    if (!chat.title) chat.title = text.length > 40 ? text.slice(0, 40) + "…" : text;
+    var imageForMessage = pendingImage;
+    chat.messages.push({ role: "user", content: text, ...(imageForMessage ? { image: imageForMessage } : {}) });
+    pendingImage = null; updateImagePreview();
+    if (!chat.title) chat.title = (text || "Image").length > 40 ? text.slice(0, 40) + "…" : (text || "Image");
     chat.updated = Date.now();
     save();
     el.input.value = ""; autosize();
@@ -456,7 +476,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     setPhase("waiting");
     var typing = typingEl();
     controller = new AbortController();
-    var payload = chat.messages.slice(-30).map(function (m) { return { role: m.role, content: m.content }; });
+    var payload = chat.messages.slice(-30).map(function (m) { return { role: m.role, content: m.content || "", ...(m.image ? { image: { mimeType: m.image.mimeType, data: m.image.data } } : {}) }; });
 
     // All visitors use the protected server endpoint; provider credentials never enter the browser.
     var url = "/api/chat";
@@ -511,6 +531,20 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   }
 
   function bind() {
+    if (el.imageButton && el.imageInput) {
+      el.imageButton.addEventListener("click", function () { el.imageInput.click(); });
+      el.imageInput.addEventListener("change", function () {
+        var file = el.imageInput.files && el.imageInput.files[0];
+        if (!file) return;
+        if (!/^image\\/(jpeg|png|webp|gif)$/i.test(file.type) || file.size > 5 * 1024 * 1024) {
+          showError("اختر صورة PNG أو JPG أو WEBP أو GIF بحجم لا يتجاوز 5MB."); el.imageInput.value = ""; return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () { pendingImage = { mimeType: file.type, dataUrl: String(reader.result), data: String(reader.result).split(",")[1] || "" }; showError(""); updateImagePreview(); };
+        reader.onerror = function () { showError("تعذرت قراءة الصورة. حاول مجدداً."); };
+        reader.readAsDataURL(file);
+      });
+    }
     el.send.addEventListener("click", function () {
       if (phase === "idle") send(el.input.value); else stop();
     });
