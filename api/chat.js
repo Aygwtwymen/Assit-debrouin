@@ -13,10 +13,20 @@ function weatherCodeArabic(code) {
 function shouldUseWebSearch(messages) {
   const latestUser = [...messages]
     .reverse()
-    .find(m => m && m.role === "user" && typeof m.content === "string");
+    .find(m => m && m.role === "user" && typeof m.content === "string" && m.content.trim());
   if (!latestUser) return false;
-  const searchIntent = /(?:ابحث|ابحثي|ابحث لي|ابحثلي|بحث(?:اً|ا)? عن|على الإنترنت|على الانترنت|في الإنترنت|مصادر موثوقة|مصدر موثوق|مراجع حديثة|آخر الأخبار|اخر الاخبار|الأخبار اليوم|الاخبار اليوم|آخر المستجدات|احدث|أحدث|الأحدث|حالياً|حاليا|في الوقت الحالي|اليوم|هذا الأسبوع|هذا الشهر|آخر تحديث|سعر اليوم|current|latest|recent|today|this week|news|search the web|search online|look up|sources|references|price|score|match result|exchange rate|كم سعر|نتيجة المباراة|سعر الصرف)/i;
-  return searchIntent.test(latestUser.content);
+
+  const text = latestUser.content.trim();
+  const explicitSearch = /(?:ابحث|ابحثي|ابحث لي|ابحثلي|بحث(?:اً|ا)? عن|على الإنترنت|على الانترنت|في الإنترنت|مصادر موثوقة|مصدر موثوق|مراجع حديثة|هات المصادر|أعطني المصادر|آخر الأخبار|اخر الاخبار|الأخبار اليوم|الاخبار اليوم|آخر المستجدات|احدث|أحدث|الأحدث|حالياً|حاليا|في الوقت الحالي|اليوم|هذا الأسبوع|هذا الشهر|آخر تحديث|سعر اليوم|current|latest|recent|today|this week|news|search the web|search online|look up|sources|references|price|score|match result|exchange rate|كم سعر|نتيجة المباراة|سعر الصرف)/i;
+  if (explicitSearch.test(text)) return true;
+
+  // Automatically search when the answer is likely to depend on changing facts.
+  const changingFacts = /(?:سعر|أسعار|ثمن|تكلفة|متوفر|التوفر|شراء|أفضل هاتف|أفضل حاسوب|مقارنة بين.*(?:هاتف|حاسوب|لابتوب|معالج|بطاقة)|إصدار|نسخة.*(?:جديدة|حديثة)|تحديث.*(?:برنامج|تطبيق|نظام)|موعد|جدول|نتائج|ترتيب|تصنيف|انتخابات|قانون جديد|قرار جديد|منصب|رئيس|وزير|شركة.*(?:أعلنت|أطلقت)|أطلقت.*(?:شركة|جوجل|غوغل|أبل|سامسونج)|تطبيق.*(?:مجاني|مدفوع)|خدمة.*(?:مجانية|مدفوعة)|weather|forecast|release date|version|pricing|availability|election|president|minister|stock|market)/i;
+  if (changingFacts.test(text)) return true;
+
+  // Search factual questions about ongoing/recent public developments, not stable explanations.
+  const recentContext = /(?:ما الذي حدث|ماذا حدث|ما الجديد|هل صدر|هل أُطلق|هل تم إطلاق|هل تغير|هل ما زال|هل لا يزال|من فاز|من أعلن|من تولى|آخر مرة|الموسم الحالي|البطولة الحالية|هذا العام|سنة 202[6-9])/i;
+  return recentContext.test(text);
 }
 
 function isWeatherQuestion(text) {
