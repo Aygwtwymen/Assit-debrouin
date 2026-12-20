@@ -331,6 +331,61 @@ module.exports = async function handler(req, res) {
 
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     const useWebSearch = shouldUseWebSearch(messages);
+
+    // Groq is the preferred text provider. Gemini remains the fallback and
+    // continues to handle image requests so the existing vision feature is preserved.
+    const groqApiKey = process.env.GROQ_API_KEY;
+    const hasUserImage = boundedHistory.some(m => m.role === "user" && m.image);
+    if (groqApiKey && !hasUserImage) {
+      try {
+        const groqMessages = [
+          { role: "system", content: systemText + (memoryContext ? "\\n\\nUSER MEMORY CONTEXT:\\n" + memoryContext : "") },
+          ...boundedHistory.map(m => ({
+            role: m.role === "assistant" || m.role === "model" ? "assistant" : "user",
+            content: m.content || ""
+          })).filter(m => m.content.trim())
+        ];
+        const groqModel = useWebSearch
+          ? (process.env.GROQ_SEARCH_MODEL || "openai/gpt-oss-120b")
+          : (process.env.GROQ_MODEL || "llama-3.3-70b-versatile");
+        const groqPayload = {
+          model: groqModel,
+          messages: groqMessages,
+          temperature: 0.55,
+          max_completion_tokens: 4096
+        };
+        if (useWebSearch) {
+          groqPayload.tools = [{ type: "browser_search" }];
+          groqPayload.tool_choice = "required";
+          groqPayload.reasoning_effort = "low";
+        }
+        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + groqApiKey
+          },
+          body: JSON.stringify(groqPayload)
+        });
+        const groqData = await groqResponse.json().catch(() => ({}));
+        if (groqResponse.ok) {
+          const groqAnswer = groqData.choices && groqData.choices[0] &&
+            groqData.choices[0].message && groqData.choices[0].message.content;
+          if (typeof groqAnswer === "string" && groqAnswer.trim()) {
+            return res.status(200).json({
+              choices: [{ message: { role: "assistant", content: groqAnswer } }],
+              provider: "groq"
+            });
+          }
+          console.error("Groq returned an empty response; falling back to Gemini.");
+        } else {
+          const groqMessage = groqData && groqData.error && groqData.error.message;
+          console.error("Groq API error; falling back to Gemini:", groqResponse.status, groqMessage || "Unknown provider error");
+        }
+      } catch (groqError) {
+        console.error("Groq request failed; falling back to Gemini:", groqError && groqError.message);
+      }
+    }
     if (useWebSearch) {
       systemText += [
         "",
