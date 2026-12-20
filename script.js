@@ -537,8 +537,8 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       el.imageInput.addEventListener("change", function () {
         var file = el.imageInput.files && el.imageInput.files[0];
         if (!file) return;
-        if (!/^image\\/(jpeg|png|webp|gif)$/i.test(file.type) || file.size > 5 * 1024 * 1024) {
-          showError("اختر صورة PNG أو JPG أو WEBP أو GIF بحجم لا يتجاوز 5MB."); el.imageInput.value = ""; return;
+        if (!/^image\\/(jpeg|png|webp|gif)$/i.test(file.type) || file.size > 2 * 1024 * 1024) {
+          showError("اختر صورة PNG أو JPG أو WEBP أو GIF بحجم لا يتجاوز 2MB."); el.imageInput.value = ""; return;
         }
         var reader = new FileReader();
         reader.onload = function () { pendingImage = { mimeType: file.type, dataUrl: String(reader.result), data: String(reader.result).split(",")[1] || "" }; showError(""); updateImagePreview(); };
