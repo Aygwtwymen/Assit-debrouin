@@ -118,12 +118,14 @@ module.exports = async function handler(req, res) {
     );
     let remainingHistoryChars = 24000;
     const boundedHistory = [];
+    let remainingImageChars = 4 * 1024 * 1024;
     for (let i = validHistory.length - 1; i >= 0 && remainingHistoryChars > 0; i--) {
       const m = validHistory[i];
       const content = m.content.slice(0, Math.min(6000, remainingHistoryChars));
-      const safeImage = m.role === "user" && m.image && typeof m.image.data === "string" && typeof m.image.mimeType === "string" && /^image\/(jpeg|png|webp|gif)$/i.test(m.image.mimeType) && m.image.data.length <= 7 * 1024 * 1024
+      const safeImage = m.role === "user" && m.image && typeof m.image.data === "string" && typeof m.image.mimeType === "string" && /^image\/(jpeg|png|webp|gif)$/i.test(m.image.mimeType) && m.image.data.length <= remainingImageChars
         ? { mimeType: m.image.mimeType, data: m.image.data } : null;
       boundedHistory.unshift({ role: m.role, content, ...(safeImage ? { image: safeImage } : {}) });
+      if (safeImage) remainingImageChars -= safeImage.data.length;
       remainingHistoryChars -= content.length;
     }
     let systemText = [
