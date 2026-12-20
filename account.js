@@ -15,6 +15,8 @@
   var syncing = false;
   var queued = false;
   var internalWrite = false;
+  var profile = null;
+  var OWNER_STORE = "hiwar.account.owner.v1";
 
   function read(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; }
@@ -94,7 +96,8 @@
 
     document.body.classList.add("hiwar-authenticated");
     content.innerHTML =
-      '<div class="account-user"><strong>' + escapeHtml(session.user.email || "") + '</strong><button class="account-secondary" id="signOut" type="button">' + label("تسجيل الخروج", "Sign out") + '</button></div>' +
+      '<div class="account-user"><strong id="accountDisplayName">' + escapeHtml(profile && profile.display_name || session.user.email || "") + '</strong><button class="account-secondary" id="signOut" type="button">' + label("تسجيل الخروج", "Sign out") + '</button></div>' +
+      '<div class="profile-summary"><span>' + label("اسم المساعد:", "Assistant name:") + '</span> <strong>' + escapeHtml(profile && profile.assistant_name || "حوار") + '</strong> <button class="account-secondary" id="editProfile" type="button">' + label("تعديل", "Edit") + '</button></div>' +
       '<p class="account-muted">' + label("محادثاتك المتزامنة تُحفظ في حسابك. الذكريات هنا لا تُضاف تلقائياً؛ أنت من يختار ما تحفظه ويمكنك حذفه في أي وقت.", "Your chats sync to your account. Memories are not added automatically: you choose what to save and can delete them at any time.") + '</p>' +
       '<div class="memory-section"><h3>' + label("ذاكرة حوار", "Hiwar memory") + '</h3>' +
         '<form class="memory-form" id="memoryForm">' +
@@ -104,6 +107,7 @@
         '</form><div class="memory-list" id="memoryList"></div></div>' +
       '<p class="account-message" id="accountMessage" aria-live="polite"></p>';
     document.getElementById("signOut").addEventListener("click", signOut);
+    document.getElementById("editProfile").addEventListener("click", function () { showOnboarding(true); });
     document.getElementById("memoryForm").addEventListener("submit", saveMemory);
     loadMemories();
   }
@@ -133,7 +137,9 @@
           setMessage(label("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.", "Account created. Check your email to confirm it, then sign in."));
           return;
         }
-        session = result.data.session; write(AUTH_STORE, session); renderAccount();
+        session = result.data.session; write(AUTH_STORE, session);
+        await loadProfile(); renderAccount();
+        if (profile && !profile.onboarding_completed) showOnboarding(false);
         await syncCloudChats(); closePanel();
       } catch (err) {
         setMessage(err.message || label("تعذر إكمال العملية.", "Could not complete the request."), true);
@@ -149,6 +155,66 @@
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, function (c) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+
+  async function loadProfile() {
+    if (!session || !session.user) { profile = null; return; }
+    var rows = await sb("/rest/v1/profiles?select=user_id,display_name,assistant_name,onboarding_completed&user_id=eq." + encodeURIComponent(session.user.id) + "&limit=1");
+    if (rows.length) { profile = rows[0]; return; }
+    var created = await sb("/rest/v1/profiles?on_conflict=user_id", {
+      method: "POST", headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ user_id: session.user.id, display_name: "", assistant_name: "حوار", onboarding_completed: false })
+    });
+    profile = created[0] || { user_id: session.user.id, display_name: "", assistant_name: "حوار", onboarding_completed: false };
+  }
+
+  function showOnboarding(editing) {
+    if (!session || !session.user) return;
+    var old = document.getElementById("hiwarOnboarding");
+    if (old) old.remove();
+    var overlay = document.createElement("div");
+    overlay.id = "hiwarOnboarding";
+    overlay.className = "hiwar-onboarding-backdrop";
+    overlay.innerHTML = '<section class="hiwar-onboarding" role="dialog" aria-modal="true" aria-labelledby="hiwarOnboardingTitle">' +
+      '<h2 id="hiwarOnboardingTitle"></h2>' +
+      '<p class="account-muted">' + label("قبل أن نبدأ، أخبرني كيف تحب أن أناديك، وما الاسم الذي تفضّل أن تناديني به.", "Before we begin, tell me what you would like me to call you, and what you would like to call me.") + '</p>' +
+      '<form id="hiwarOnboardingForm">' +
+      '<label for="hiwarDisplayName">' + label("كيف تحب أن أناديك؟", "What should I call you?") + '</label>' +
+      '<input id="hiwarDisplayName" maxlength="60" required autocomplete="nickname" placeholder="' + label("اسمك أو لقبك المفضّل", "Your preferred name or nickname") + '">' +
+      '<label for="hiwarAssistantName">' + label("كيف تحب أن تناديني؟", "What would you like to call me?") + '</label>' +
+      '<input id="hiwarAssistantName" maxlength="40" placeholder="' + label("حوار", "Hiwar") + '">' +
+      '<p class="account-muted">' + label("يمكنك تغيير هذه الأسماء لاحقًا.", "You can change these names later.") + '</p>' +
+      '<button class="account-primary" id="hiwarOnboardingSave" type="submit">' + label("حفظ والمتابعة", "Save and continue") + '</button>' +
+      '</form><p class="account-message" id="hiwarOnboardingMessage" aria-live="polite"></p></section>';
+    document.body.appendChild(overlay);
+    document.getElementById("hiwarOnboardingTitle").textContent = editing ? label("تفضيلاتك مع حوار", "Your Hiwar preferences") : label("أهلًا بك في حوار 👋", "Welcome to Hiwar 👋");
+    document.getElementById("hiwarDisplayName").value = profile && profile.display_name || "";
+    document.getElementById("hiwarAssistantName").value = profile && profile.assistant_name || "حوار";
+    overlay.querySelector("#hiwarOnboardingForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var button = document.getElementById("hiwarOnboardingSave");
+      var message = document.getElementById("hiwarOnboardingMessage");
+      var displayName = document.getElementById("hiwarDisplayName").value.trim();
+      var assistantName = document.getElementById("hiwarAssistantName").value.trim() || "حوار";
+      if (!displayName) return;
+      button.disabled = true;
+      message.textContent = label("جارٍ حفظ تفضيلاتك...", "Saving your preferences...");
+      try {
+        var rows = await sb("/rest/v1/profiles?on_conflict=user_id", {
+          method: "POST", headers: { "Prefer": "resolution=merge-duplicates,return=representation" },
+          body: JSON.stringify({ user_id: session.user.id, display_name: displayName, assistant_name: assistantName, onboarding_completed: true, updated_at: new Date().toISOString() })
+        });
+        profile = rows[0] || { user_id: session.user.id, display_name: displayName, assistant_name: assistantName, onboarding_completed: true };
+        overlay.remove();
+        renderAccount();
+        window.dispatchEvent(new CustomEvent("hiwar:profile-updated", { detail: { displayName: displayName, assistantName: assistantName } }));
+      } catch (err) {
+        message.textContent = err.message || label("تعذر الحفظ. حاول مجددًا.", "Could not save. Please try again.");
+        message.style.color = "var(--danger)";
+        button.disabled = false;
+      }
     });
   }
 
@@ -214,7 +280,9 @@
       session = result.data.session;
       if (session) {
         write(AUTH_STORE, session);
+        await loadProfile();
         renderAccount();
+        if (profile && !profile.onboarding_completed) showOnboarding(false);
         var landingNode = document.getElementById("landingScreen");
         if (landingNode) landingNode.style.display = "none";
         await syncCloudChats();
@@ -236,6 +304,12 @@
     if (!session || !session.user || syncing) { queued = true; return; }
     syncing = true;
     try {
+      var previousOwner = localStorage.getItem(OWNER_STORE);
+      if (previousOwner && previousOwner !== session.user.id) {
+        saveChatStore({ chats: [], activeId: null });
+        localStorage.removeItem(MAP_STORE);
+      }
+      localStorage.setItem(OWNER_STORE, session.user.id);
       var saved = read("hiwar.v1", {});
       var chats = Array.isArray(saved.chats) ? saved.chats : [];
       var map = read(MAP_STORE, {});
@@ -271,6 +345,7 @@
       saved.chats = chats;
       saveChatStore(saved);
       write(MAP_STORE, map);
+      window.dispatchEvent(new CustomEvent("hiwar:cloud-sync", { detail: { chats: chats.length } }));
       // Push local conversations and only messages not yet synchronized.
       for (var j = 0; j < chats.length; j++) {
         var chat = chats[j];
@@ -307,6 +382,7 @@
         }
       }
       saveChatStore(saved);
+      window.dispatchEvent(new CustomEvent("hiwar:cloud-sync", { detail: { chats: chats.length } }));
     } catch (err) {
       console.warn("Hiwar cloud sync:", err.message);
     } finally {
@@ -404,7 +480,9 @@
       if (authSignup && !result.data.session) {
         showLandingMessage("Account created. Check your email to confirm it, then sign in."); return;
       }
-      session = result.data.session; write(AUTH_STORE, session); renderAccount();
+      session = result.data.session; write(AUTH_STORE, session);
+      await loadProfile(); renderAccount();
+      if (profile && !profile.onboarding_completed) showOnboarding(false);
       await syncCloudChats(); if (landing) landing.style.display = "none";
     } catch (error) {
       showLandingMessage(error.message || "Could not complete sign in.", true);
