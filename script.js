@@ -225,6 +225,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     });
     el.langBtn.textContent = state.lang === "ar" ? "English" : "العربية";
     el.send.setAttribute("aria-label", t(phase === "idle" ? "send" : "stop"));
+    if (el.voiceButton) { el.voiceButton.title = t(isListening ? "stopVoice" : "voiceInput"); el.voiceButton.setAttribute("aria-label", el.voiceButton.title); }
     renderChips();
     renderSidebar();
     renderThread();
