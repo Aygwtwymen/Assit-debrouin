@@ -415,6 +415,12 @@
         if (Array.isArray(payload)) init.body = JSON.stringify({ messages: payload, accessToken: session.access_token });
         else if (payload && typeof payload === "object") {
           payload.accessToken = session.access_token;
+          if (profile && profile.onboarding_completed) {
+            payload.userProfile = {
+              displayName: String(profile.display_name || "").slice(0, 60),
+              assistantName: String(profile.assistant_name || "حوار").slice(0, 40)
+            };
+          }
           init.body = JSON.stringify(payload);
         }
       } catch (e) { /* preserve original request if it is not JSON */ }
