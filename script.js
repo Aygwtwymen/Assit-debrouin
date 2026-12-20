@@ -352,7 +352,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     phase = p;
     el.send.innerHTML = p === "idle" ? ICON_SEND : ICON_STOP;
     el.send.setAttribute("aria-label", t(p === "idle" ? "send" : "stop"));
-    el.send.disabled = p === "idle" && !el.input.value.trim();
+    el.send.disabled = p === "idle" && !el.input.value.trim() && !pendingImage;
   }
 
   function showError(msg) {
@@ -453,6 +453,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     var remove = document.createElement("button"); remove.type = "button"; remove.className = "remove-image"; remove.textContent = "×"; remove.setAttribute("aria-label", "Remove image");
     remove.addEventListener("click", function () { pendingImage = null; if (el.imageInput) el.imageInput.value = ""; updateImagePreview(); });
     el.imagePreview.appendChild(img); el.imagePreview.appendChild(remove);
+    if (phase === "idle" && el.send) el.send.disabled = false;
   }
 
   function send(text) {
@@ -527,7 +528,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   function autosize() {
     el.input.style.height = "auto";
     el.input.style.height = Math.min(el.input.scrollHeight, 200) + "px";
-    if (phase === "idle") el.send.disabled = !el.input.value.trim();
+    if (phase === "idle") el.send.disabled = !el.input.value.trim() && !pendingImage;
   }
 
   function bind() {
