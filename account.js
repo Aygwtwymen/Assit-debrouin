@@ -78,7 +78,7 @@
   }
 
   function renderAccount() {
-    accountButton.textContent = session && session.user ? (session.user.email || label("حسابي", "Account")) : label("دخول", "Sign in");
+    accountButton.textContent = session && session.user ? ((profile && profile.display_name) || session.user.email || label("حسابي", "Account")) : label("دخول", "Sign in");
     if (!session || !session.user) {
       document.body.classList.remove("hiwar-authenticated");
       content.innerHTML =
