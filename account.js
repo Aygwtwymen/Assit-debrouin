@@ -285,7 +285,7 @@
         if (profile && !profile.onboarding_completed) showOnboarding(false);
         var landingNode = document.getElementById("landingScreen");
         if (landingNode) landingNode.style.display = "none";
-        await syncCloudChats();
+        await syncCloudChats(true);
       } else {
         localStorage.removeItem(AUTH_STORE);
         renderAccount();
