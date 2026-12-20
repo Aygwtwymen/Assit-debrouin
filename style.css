@@ -255,3 +255,10 @@ body.hiwar-authenticated .app-frame{visibility:visible;opacity:1;pointer-events:
 .image-preview img{width:76px;height:76px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
 .remove-image{width:25px;height:25px;border:1px solid var(--line);border-radius:50%;background:var(--panel2);color:var(--ink);font-size:1.1rem;cursor:pointer}
 .message-image{display:block;width:auto;max-width:min(100%,420px);max-height:360px;object-fit:contain;margin-top:9px;border-radius:13px;border:1px solid var(--line)}
+
+
+/* ---------- Voice input and spoken replies ---------- */
+.voice-input{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:rgba(12,24,17,.72);color:var(--muted);font-size:1rem;transition:.2s ease}
+.voice-input:hover{color:var(--green);border-color:var(--line-hot);transform:translateY(-1px)}
+.voice-input.is-listening{color:#fff;background:#b83232;border-color:#ef7777;box-shadow:0 0 0 5px rgba(220,65,65,.13);animation:voicePulse 1.15s ease-in-out infinite}
+@keyframes voicePulse{50%{box-shadow:0 0 0 9px rgba(220,65,65,.04)}}
