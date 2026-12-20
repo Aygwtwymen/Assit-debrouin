@@ -339,7 +339,7 @@ module.exports = async function handler(req, res) {
     if (groqApiKey && !hasUserImage) {
       try {
         const groqMessages = [
-          { role: "system", content: systemText + (memoryContext ? "\\n\\nUSER MEMORY CONTEXT:\\n" + memoryContext : "") },
+          { role: "system", content: systemText + (memoryContext ? "\n\nUSER MEMORY CONTEXT:\n" + memoryContext : "") },
           ...boundedHistory.map(m => ({
             role: m.role === "assistant" || m.role === "model" ? "assistant" : "user",
             content: m.content || ""
