@@ -116,6 +116,13 @@ module.exports = async function handler(req, res) {
     const accessToken = !Array.isArray(requestBody) && requestBody && typeof requestBody.accessToken === "string"
       ? requestBody.accessToken.trim()
       : "";
+    const rawProfile = !Array.isArray(requestBody) && requestBody && requestBody.userProfile && typeof requestBody.userProfile === "object"
+      ? requestBody.userProfile : {};
+    const displayName = typeof rawProfile.displayName === "string" ? rawProfile.displayName.trim().slice(0, 60) : "";
+    const assistantName = typeof rawProfile.assistantName === "string" ? rawProfile.assistantName.trim().slice(0, 40) : "";
+    const profileContext = displayName
+      ? "The signed-in user prefers to be called: " + displayName + ". The user prefers to call you: " + (assistantName || "Hiwar") + ". Use these names naturally when relevant; do not force them into every reply."
+      : "";
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
       return res.status(400).json({ error: { message: "Invalid chat history." } });
     }
@@ -403,7 +410,9 @@ module.exports = async function handler(req, res) {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemText + (memoryContext ? "\n\nUSER MEMORY CONTEXT (ranked by relevance; use only memories relevant to this turn, never recite the list, prefer newer corrections):\n" + memoryContext : "") }] },
+            systemInstruction: { parts: [{ text: systemText +
+              (profileContext ? "\n\nUSER NAMING PREFERENCES (account profile):\n" + profileContext : "") +
+              (memoryContext ? "\n\nUSER MEMORY CONTEXT (ranked by relevance; use only memories relevant to this turn, never recite the list, prefer newer corrections):\n" + memoryContext : "") }] },
             contents,
             ...(withSearch ? { tools: [{ googleSearch: {} }] } : {}),
             generationConfig: { temperature: 0.55, maxOutputTokens: 4096 }
