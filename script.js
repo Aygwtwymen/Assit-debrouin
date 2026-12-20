@@ -130,6 +130,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       privateNote: "Your conversations stay in this browser.", composerHint: "Ask anything. Explore freely.", toSend: "to send",
       placeholder: "Message Hiwar...", disclaimer: "Hiwar can make mistakes. Check important information.",
       copy: "Copy", copied: "Copied", regenerate: "Try again", untitled: "New chat",
+      voiceInput: "Voice input", stopVoice: "Stop listening", speak: "Read aloud", stopSpeaking: "Stop speaking", voiceUnsupported: "Voice input is not supported in this browser. Try Chrome or Edge.", voiceDenied: "Microphone access was blocked. Allow microphone access in your browser.",
       del: "Delete chat", menu: "Menu", close: "Close", send: "Send", stop: "Stop",
       errGeneric: "Something went wrong. Please try again.",
       errNetwork: "Can't reach the server. Check that it is running.",
@@ -148,6 +149,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       privateNote: "محادثاتك محفوظة في هذا المتصفح.", composerHint: "اسأل عمّا تريد، واستكشف بحرية.", toSend: "للإرسال",
       placeholder: "اكتب إلى حوار...", disclaimer: "قد يخطئ حوار. تحقق من المعلومات المهمة.",
       copy: "نسخ", copied: "تم النسخ", regenerate: "حاول مجددًا", untitled: "محادثة جديدة",
+      voiceInput: "إدخال صوتي", stopVoice: "إيقاف الاستماع", speak: "استمع إلى الإجابة", stopSpeaking: "إيقاف القراءة", voiceUnsupported: "الإدخال الصوتي غير مدعوم في هذا المتصفح. جرّب Chrome أو Edge.", voiceDenied: "تم منع الوصول إلى الميكروفون. اسمح باستخدامه من إعدادات المتصفح.",
       del: "حذف المحادثة", menu: "القائمة", close: "إغلاق", send: "إرسال", stop: "إيقاف",
       errGeneric: "حدث خطأ ما. حاول مرة أخرى.",
       errNetwork: "تعذر الوصول إلى الخادم. تأكد أنه يعمل.",
@@ -172,6 +174,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     thread: $("thread"), stream: $("stream"), chips: $("chips"), list: $("chatList"),
     input: $("input"), send: $("send"), error: $("error"), title: $("chatTitle"),
     imageInput: $("imageInput"), imageButton: $("imageButton"), imagePreview: $("imagePreview"),
+    voiceButton: $("voiceButton"),
     newChat: $("newChat"), themeBtn: $("themeBtn"), langBtn: $("langBtn"),
     openSide: $("openSide"), closeSide: $("closeSide"), scrim: $("scrim")
   };
@@ -318,6 +321,26 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       });
     });
     bar.appendChild(copy);
+    var speak = document.createElement("button");
+    speak.type = "button"; speak.className = "act"; speak.textContent = "🔊";
+    speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
+    speak.addEventListener("click", function () {
+      if (!("speechSynthesis" in window)) { showError(t("voiceUnsupported")); return; }
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
+        return;
+      }
+      var utterance = new SpeechSynthesisUtterance(content);
+      utterance.lang = state.lang === "ar" ? "ar-DZ" : "en-US";
+      utterance.rate = 1;
+      utterance.onend = function () { speak.title = t("speak"); speak.setAttribute("aria-label", t("speak")); };
+      utterance.onerror = function () { speak.title = t("speak"); speak.setAttribute("aria-label", t("speak")); };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+      speak.title = t("stopSpeaking"); speak.setAttribute("aria-label", t("stopSpeaking"));
+    });
+    bar.appendChild(speak);
     if (canRegen) {
       var re = document.createElement("button");
       re.type = "button"; re.className = "act"; re.innerHTML = ICON_REDO;
@@ -531,7 +554,46 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     if (phase === "idle") el.send.disabled = !el.input.value.trim() && !pendingImage;
   }
 
+  var recognition = null;
+  var isListening = false;
+  function setListening(value) {
+    isListening = value;
+    if (!el.voiceButton) return;
+    el.voiceButton.classList.toggle("is-listening", value);
+    el.voiceButton.textContent = value ? "■" : "🎙";
+    el.voiceButton.title = t(value ? "stopVoice" : "voiceInput");
+    el.voiceButton.setAttribute("aria-label", t(value ? "stopVoice" : "voiceInput"));
+  }
+  function toggleVoiceInput() {
+    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { showError(t("voiceUnsupported")); return; }
+    if (isListening && recognition) { recognition.stop(); return; }
+    showError("");
+    recognition = new SpeechRecognition();
+    recognition.lang = state.lang === "ar" ? "ar-DZ" : "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = function () { setListening(true); };
+    recognition.onresult = function (event) {
+      var transcript = "";
+      for (var i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+      if (transcript) {
+        el.input.value = transcript;
+        autosize();
+      }
+    };
+    recognition.onerror = function (event) {
+      setListening(false);
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") showError(t("voiceDenied"));
+      else if (event.error !== "no-speech" && event.error !== "aborted") showError(t("errGeneric"));
+    };
+    recognition.onend = function () { setListening(false); recognition = null; };
+    try { recognition.start(); } catch (err) { setListening(false); showError(t("errGeneric")); }
+  }
+
   function bind() {
+    if (el.voiceButton) el.voiceButton.addEventListener("click", toggleVoiceInput);
     if (el.imageButton && el.imageInput) {
       el.imageButton.addEventListener("click", function () { el.imageInput.click(); });
       el.imageInput.addEventListener("change", function () {
