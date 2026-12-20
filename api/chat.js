@@ -341,24 +341,38 @@ module.exports = async function handler(req, res) {
         "- If sources disagree or evidence is limited, explain that plainly."
       ].join("\n");
     }
-    const upstream = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemText + (memoryContext ? "\n\nUSER MEMORY CONTEXT (ranked by relevance; use only memories relevant to this turn, never recite the list, prefer newer corrections):\n" + memoryContext : "") }] },
-          contents,
-          ...(useWebSearch ? { tools: [{ googleSearch: {} }] } : {}),
-          generationConfig: { temperature: 0.55, maxOutputTokens: 4096 }
-        })
-      }
-    );
+    const callGemini = async (modelName, withSearch) => {
+      const response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText + (memoryContext ? "\n\nUSER MEMORY CONTEXT (ranked by relevance; use only memories relevant to this turn, never recite the list, prefer newer corrections):\n" + memoryContext : "") }] },
+            contents,
+            ...(withSearch ? { tools: [{ googleSearch: {} }] } : {}),
+            generationConfig: { temperature: 0.55, maxOutputTokens: 4096 }
+          })
+        }
+      );
+      return { response, data: await response.json().catch(() => ({})) };
+    };
 
-    const data = await upstream.json().catch(() => ({}));
+    // Search grounding has its own small free quota. If it is exhausted (429),
+    // fall back instead of failing: first same model without search, then the
+    // Flash-Lite model (much larger daily quota) without search.
+    let { response: upstream, data } = await callGemini(model, useWebSearch);
+    let searchDropped = false;
+    if (!upstream.ok && upstream.status === 429 && useWebSearch) {
+      console.error("Search grounding quota hit; retrying without search.");
+      ({ response: upstream, data } = await callGemini(model, false));
+      searchDropped = upstream.ok;
+    }
+    if (!upstream.ok && upstream.status === 429 && !/flash-lite/i.test(model)) {
+      console.error("Model quota hit; retrying with Flash-Lite.");
+      ({ response: upstream, data } = await callGemini("gemini-2.5-flash-lite", false));
+      searchDropped = searchDropped || upstream.ok;
+    }
     if (!upstream.ok) {
       const providerMessage = data && data.error && data.error.message;
       console.error("Gemini API error:", upstream.status, providerMessage || "Unknown provider error");
@@ -402,6 +416,7 @@ module.exports = async function handler(req, res) {
       }
       else if (useWebSearch) answer += "\n\n(لم تُرجع عملية البحث مصادر ويب قابلة للإرفاق.)";
     }
+    if (answer && searchDropped) answer += "\n\n(ملاحظة: حصة البحث على الإنترنت نفدت مؤقتاً، فهذه الإجابة من معرفة النموذج دون بحث مباشر.)";
     if (!answer) {
       return res.status(502).json({ error: { message: "The AI returned an empty response. Please try again." } });
     }
