@@ -28,7 +28,7 @@ module.exports = async function handler(req, res) {
           contents: [{ role: "user", parts: [{ text }] }],
           generationConfig: {
             responseModalities: ["AUDIO"],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
+            speechConfig: { voiceConfig: { voice: "Kore" } }
           }
         })
       }
