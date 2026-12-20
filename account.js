@@ -413,7 +413,16 @@
     if (session && session.access_token && url.indexOf("/api/chat") !== -1 && typeof init.body === "string") {
       try {
         var payload = JSON.parse(init.body);
-        if (Array.isArray(payload)) init.body = JSON.stringify({ messages: payload, accessToken: session.access_token });
+        if (Array.isArray(payload)) {
+          var wrappedPayload = { messages: payload, accessToken: session.access_token };
+          if (profile && profile.onboarding_completed) {
+            wrappedPayload.userProfile = {
+              displayName: String(profile.display_name || "").slice(0, 60),
+              assistantName: String(profile.assistant_name || "حوار").slice(0, 40)
+            };
+          }
+          init.body = JSON.stringify(wrappedPayload);
+        }
         else if (payload && typeof payload === "object") {
           payload.accessToken = session.access_token;
           if (profile && profile.onboarding_completed) {
