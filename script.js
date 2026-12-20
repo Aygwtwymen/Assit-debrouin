@@ -546,6 +546,8 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
         var spokenReply = pendingVoiceReply;
         pendingVoiceReply = "";
         speakVoiceReply(spokenReply);
+      } else if (voiceMode) {
+        voiceRestartTimer = setTimeout(startVoiceRecognition, 500);
       }
       el.input.focus();
     });
