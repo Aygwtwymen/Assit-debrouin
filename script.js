@@ -326,20 +326,42 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     speak.type = "button"; speak.className = "act"; speak.textContent = "🔊";
     speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
     speak.addEventListener("click", function () {
-      if (!("speechSynthesis" in window)) { showError(t("voiceUnsupported")); return; }
-      if (window.speechSynthesis.speaking) {
-        window.speechSynthesis.cancel();
+      if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+        showError(state.lang === "ar" ? "هذا المتصفح لا يدعم قراءة الردود صوتياً." : "This browser does not support read-aloud.");
+        return;
+      }
+      var synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
         speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
         return;
       }
       var utterance = new SpeechSynthesisUtterance(content);
-      utterance.lang = state.lang === "ar" ? "ar-DZ" : "en-US";
-      utterance.rate = 1;
+      var language = state.lang === "ar" ? "ar" : "en";
+      var voices = synth.getVoices ? synth.getVoices() : [];
+      var voice = voices.find(function (item) {
+        return (item.lang || "").toLowerCase().replace("_", "-").indexOf(language) === 0;
+      });
+      if (voice) utterance.voice = voice;
+      utterance.lang = voice ? voice.lang : (state.lang === "ar" ? "ar" : "en-US");
+      utterance.rate = 0.96;
       utterance.onend = function () { speak.title = t("speak"); speak.setAttribute("aria-label", t("speak")); };
-      utterance.onerror = function () { speak.title = t("speak"); speak.setAttribute("aria-label", t("speak")); };
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(utterance);
+      utterance.onerror = function (event) {
+        console.warn("Hiwar read-aloud error:", event && event.error);
+        showError(state.lang === "ar" ? "المتصفح لم يتمكن من تشغيل القراءة الصوتية. تحقق من إعدادات الصوت والأصوات المثبتة في Windows." : "The browser could not play speech. Check Windows audio settings and installed voices.");
+        speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
+      };
+      synth.cancel();
+      synth.resume();
       speak.title = t("stopSpeaking"); speak.setAttribute("aria-label", t("stopSpeaking"));
+      setTimeout(function () {
+        try { synth.resume(); synth.speak(utterance); }
+        catch (err) {
+          console.warn("Hiwar read-aloud failed:", err);
+          showError(state.lang === "ar" ? "تعذر تشغيل القراءة الصوتية." : "Read-aloud could not start.");
+          speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
+        }
+      }, 120);
     });
     bar.appendChild(speak);
     if (canRegen) {
