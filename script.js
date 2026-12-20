@@ -322,34 +322,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       });
     });
     bar.appendChild(copy);
-    var speak = document.createElement("button");
-    speak.type = "button"; speak.className = "act"; speak.textContent = "🔊";
-    speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
-    speak.addEventListener("click", function () {
-      if (activeTtsAudio && !activeTtsAudio.paused) {
-        activeTtsAudio.pause();
-        activeTtsAudio.currentTime = 0;
-        activeTtsAudio = null;
-        speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
-        return;
-      }
-      speak.title = t("stopSpeaking"); speak.setAttribute("aria-label", t("stopSpeaking"));
-      playTtsAudio(content).then(function (audio) {
-        audio.onended = function () {
-          if (activeTtsAudio === audio) activeTtsAudio = null;
-          speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
-        };
-        audio.onerror = function () {
-          if (activeTtsAudio === audio) activeTtsAudio = null;
-          speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
-        };
-      }).catch(function (err) {
-        console.warn("Hiwar read-aloud request failed:", err);
-        showError(err.message || (state.lang === "ar" ? "تعذر إنشاء الصوت." : "Could not generate speech."));
-        speak.title = t("speak"); speak.setAttribute("aria-label", t("speak"));
-      });
-    });
-    bar.appendChild(speak);
     if (canRegen) {
       var re = document.createElement("button");
       re.type = "button"; re.className = "act"; re.innerHTML = ICON_REDO;
@@ -533,7 +505,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
         chat.updated = Date.now();
         save();
         renderThread();
-        pendingVoiceReply = reply;
       });
     }).catch(function (err) {
       typing.remove();
@@ -549,13 +520,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     }).then(function () {
       controller = null;
       setPhase("idle");
-      if (voiceMode && pendingVoiceReply) {
-        var spokenReply = pendingVoiceReply;
-        pendingVoiceReply = "";
-        speakVoiceReply(spokenReply);
-      } else if (voiceMode) {
-        voiceRestartTimer = setTimeout(startVoiceRecognition, 500);
-      }
+      if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 500);
       el.input.focus();
     });
   }
@@ -574,8 +539,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   var recognition = null;
   var isListening = false;
   var voiceMode = false;
-  var pendingVoiceReply = "";
-  var activeTtsAudio = null;
   var voiceRestartTimer = null;
   function setListening(value) {
     isListening = value;
@@ -592,8 +555,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       if (voiceRestartTimer) clearTimeout(voiceRestartTimer);
       voiceRestartTimer = null;
       if (recognition) { try { recognition.stop(); } catch (e) {} }
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      if (activeTtsAudio) { try { activeTtsAudio.pause(); activeTtsAudio.currentTime = 0; } catch (e) {} activeTtsAudio = null; }
     }
     if (el.voiceModeButton) {
       el.voiceModeButton.classList.toggle("is-active", value);
@@ -606,102 +567,105 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   }
   function startVoiceRecognition() {
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!voiceMode || phase !== "idle" || isListening || (window.speechSynthesis && window.speechSynthesis.speaking)) return;
-    if (!SpeechRecognition) { setVoiceMode(false); showError(t("voiceUnsupported")); return; }
+    if (!voiceMode || phase !== "idle" || isListening) return;
+    if (!SpeechRecognition) {
+      setVoiceMode(false);
+      showError(state.lang === "ar"
+        ? "هذا المتصفح لا يدعم التعرف على الكلام هنا. جرّب Chrome أو Edge."
+        : "Speech recognition is not available in this browser. Try Chrome or Edge.");
+      return;
+    }
     if (voiceRestartTimer) clearTimeout(voiceRestartTimer);
     recognition = new SpeechRecognition();
     recognition.lang = state.lang === "ar" ? "ar-DZ" : "en-US";
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 3;
+
     var finalTranscript = "";
+    var silenceTimer = null;
+    var submitted = false;
+
+    function submitRecognizedSpeech() {
+      if (submitted) return;
+      var message = finalTranscript.trim();
+      if (!message) return;
+      submitted = true;
+      el.input.value = "";
+      autosize();
+      send(message);
+    }
+
     recognition.onstart = function () { setListening(true); };
     recognition.onresult = function (event) {
       var interim = "";
       for (var i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript + " ";
-        else interim += event.results[i][0].transcript;
+        var result = event.results[i];
+        if (result.isFinal) {
+          var phrase = (result[0] && result[0].transcript || "").trim();
+          if (phrase) finalTranscript += (finalTranscript ? " " : "") + phrase;
+        } else {
+          interim += result[0] && result[0].transcript || "";
+        }
       }
-      if (finalTranscript || interim) {
-        el.input.value = (finalTranscript + interim).trim();
+      var displayed = (finalTranscript + (interim ? " " + interim : "")).trim();
+      if (displayed) {
+        el.input.value = displayed;
         autosize();
       }
-      if (finalTranscript.trim()) {
-        var message = finalTranscript.trim();
-        try { recognition.stop(); } catch (e) {}
-        el.input.value = "";
-        autosize();
-        send(message);
-      }
+
+      // Wait for a real pause instead of sending after the first finalized phrase.
+      if (silenceTimer) clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(function () {
+        silenceTimer = null;
+        if (recognition) {
+          try { recognition.stop(); } catch (e) { submitRecognizedSpeech(); }
+        } else {
+          submitRecognizedSpeech();
+        }
+      }, 1250);
     };
+
+    recognition.onspeechend = function () {
+      // Speech ended; the debounce above allows short natural pauses within a sentence.
+      if (silenceTimer) clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(function () {
+        silenceTimer = null;
+        if (recognition) { try { recognition.stop(); } catch (e) { submitRecognizedSpeech(); } }
+      }, 1250);
+    };
+
     recognition.onerror = function (event) {
+      if (silenceTimer) clearTimeout(silenceTimer);
       setListening(false);
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         setVoiceMode(false);
         showError(t("voiceDenied"));
-      } else if (event.error !== "no-speech" && event.error !== "aborted") showError(t("errGeneric"));
-    };
-    recognition.onend = function () {
-      setListening(false);
-      recognition = null;
-      if (voiceMode && phase === "idle" && !(window.speechSynthesis && window.speechSynthesis.speaking)) {
-        voiceRestartTimer = setTimeout(startVoiceRecognition, 450);
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        console.warn("Hiwar speech recognition error:", event.error);
+        showError(t("errGeneric"));
       }
     };
+
+    recognition.onend = function () {
+      if (silenceTimer) clearTimeout(silenceTimer);
+      setListening(false);
+      recognition = null;
+      if (finalTranscript.trim() && !submitted) {
+        submitRecognizedSpeech();
+        return;
+      }
+      if (voiceMode && phase === "idle") {
+        voiceRestartTimer = setTimeout(startVoiceRecognition, 550);
+      }
+    };
+
     try { recognition.start(); }
     catch (err) {
       setListening(false);
-      if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 900);
-    }
-  }
-  async function playTtsAudio(text) {
-    if (activeTtsAudio) {
-      try { activeTtsAudio.pause(); activeTtsAudio.currentTime = 0; } catch (e) {}
-      activeTtsAudio = null;
-    }
-    const response = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: String(text || "").slice(0, 3500), language: state.lang })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data && data.error && data.error.message || (state.lang === "ar" ? "فشل إنشاء الرد الصوتي." : "Speech generation failed."));
-    if (!data.audio) throw new Error(state.lang === "ar" ? "لم تصل بيانات الصوت من الخادم." : "No audio data was returned.");
-    const binary = atob(data.audio);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const blob = new Blob([bytes], { type: data.mimeType || "audio/wav" });
-    const audio = new Audio(URL.createObjectURL(blob));
-    activeTtsAudio = audio;
-    try {
-      await audio.play();
-    } catch (err) {
-      activeTtsAudio = null;
-      throw new Error(state.lang === "ar" ? "المتصفح منع تشغيل الصوت. اضغط زر القراءة مرة أخرى." : "The browser blocked audio playback. Press read aloud again.");
-    }
-    audio.addEventListener("ended", function () {
-      URL.revokeObjectURL(audio.src);
-      if (activeTtsAudio === audio) activeTtsAudio = null;
-    }, { once: true });
-    return audio;
-  }
-
-  function speakVoiceReply(text) {
-    if (!voiceMode) return;
-    if (voiceRestartTimer) clearTimeout(voiceRestartTimer);
-    voiceRestartTimer = null;
-    playTtsAudio(text).then(function (audio) {
-      audio.addEventListener("ended", function () {
-        if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 450);
-      }, { once: true });
-      audio.addEventListener("error", function () {
-        if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 900);
-      }, { once: true });
-    }).catch(function (err) {
-      console.warn("Hiwar cloud TTS failed:", err);
-      showError(err.message || (state.lang === "ar" ? "تعذر تشغيل الرد الصوتي." : "Voice playback failed."));
+      recognition = null;
       if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 1000);
-    });
+    }
   }
 
   function bind() {
