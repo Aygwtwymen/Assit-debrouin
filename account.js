@@ -140,7 +140,7 @@
         session = result.data.session; write(AUTH_STORE, session);
         await loadProfile(); renderAccount();
         if (profile && !profile.onboarding_completed) showOnboarding(false);
-        await syncCloudChats(); closePanel();
+        await syncCloudChats(true); closePanel();
       } catch (err) {
         setMessage(err.message || label("تعذر إكمال العملية.", "Could not complete the request."), true);
       } finally { submit.disabled = false; }
@@ -300,7 +300,7 @@
     }
   }
 
-  async function syncCloudChats() {
+  async function syncCloudChats(refreshUI) {
     if (!session || !session.user || syncing) { queued = true; return; }
     syncing = true;
     try {
@@ -345,7 +345,6 @@
       saved.chats = chats;
       saveChatStore(saved);
       write(MAP_STORE, map);
-      window.dispatchEvent(new CustomEvent("hiwar:cloud-sync", { detail: { chats: chats.length } }));
       // Push local conversations and only messages not yet synchronized.
       for (var j = 0; j < chats.length; j++) {
         var chat = chats[j];
@@ -382,7 +381,9 @@
         }
       }
       saveChatStore(saved);
-      window.dispatchEvent(new CustomEvent("hiwar:cloud-sync", { detail: { chats: chats.length } }));
+      if (refreshUI) {
+        window.dispatchEvent(new CustomEvent("hiwar:cloud-sync", { detail: { chats: chats.length } }));
+      }
     } catch (err) {
       console.warn("Hiwar cloud sync:", err.message);
     } finally {
@@ -489,7 +490,7 @@
       session = result.data.session; write(AUTH_STORE, session);
       await loadProfile(); renderAccount();
       if (profile && !profile.onboarding_completed) showOnboarding(false);
-      await syncCloudChats(); if (landing) landing.style.display = "none";
+      await syncCloudChats(true); if (landing) landing.style.display = "none";
     } catch (error) {
       showLandingMessage(error.message || "Could not complete sign in.", true);
     } finally { button.disabled = false; }
