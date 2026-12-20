@@ -274,8 +274,12 @@ module.exports = async function handler(req, res) {
       const content = m.content;
       // Gemini expects alternating user/model turns. Merge consecutive turns.
       const last = contents[contents.length - 1];
-      if (last && last.role === role) last.parts[0].text += "\n\n" + content;
-      else contents.push({ role, parts: [{ text: content }] });
+      const parts = [];
+      if (content) parts.push({ text: content });
+      if (m.image && role === "user") parts.push({ inline_data: { mime_type: m.image.mimeType, data: m.image.data } });
+      if (!parts.length) continue;
+      if (last && last.role === role) last.parts.push(...parts);
+      else contents.push({ role, parts });
     }
 
     if (!contents.length || contents[contents.length - 1].role !== "user") {
