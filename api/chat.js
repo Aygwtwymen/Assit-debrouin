@@ -114,14 +114,16 @@ module.exports = async function handler(req, res) {
     // Bound recent history so each turn does not resend an oversized transcript.
     const validHistory = messages.filter(m =>
       m && ["user", "assistant", "model"].includes(m.role) &&
-      typeof m.content === "string" && m.content.trim()
+      typeof m.content === "string" && (m.content.trim() || (m.image && typeof m.image.data === "string"))
     );
     let remainingHistoryChars = 24000;
     const boundedHistory = [];
     for (let i = validHistory.length - 1; i >= 0 && remainingHistoryChars > 0; i--) {
       const m = validHistory[i];
       const content = m.content.slice(0, Math.min(6000, remainingHistoryChars));
-      boundedHistory.unshift({ role: m.role, content });
+      const safeImage = m.role === "user" && m.image && typeof m.image.data === "string" && typeof m.image.mimeType === "string" && /^image\/(jpeg|png|webp|gif)$/i.test(m.image.mimeType) && m.image.data.length <= 7 * 1024 * 1024
+        ? { mimeType: m.image.mimeType, data: m.image.data } : null;
+      boundedHistory.unshift({ role: m.role, content, ...(safeImage ? { image: safeImage } : {}) });
       remainingHistoryChars -= content.length;
     }
     let systemText = [
