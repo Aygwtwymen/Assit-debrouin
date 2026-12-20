@@ -174,7 +174,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     thread: $("thread"), stream: $("stream"), chips: $("chips"), list: $("chatList"),
     input: $("input"), send: $("send"), error: $("error"), title: $("chatTitle"),
     imageInput: $("imageInput"), imageButton: $("imageButton"), imagePreview: $("imagePreview"),
-    voiceButton: $("voiceButton"),
     voiceModeButton: $("voiceModeButton"),
     newChat: $("newChat"), themeBtn: $("themeBtn"), langBtn: $("langBtn"),
     openSide: $("openSide"), closeSide: $("closeSide"), scrim: $("scrim")
@@ -571,11 +570,12 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   var voiceRestartTimer = null;
   function setListening(value) {
     isListening = value;
-    if (!el.voiceButton) return;
-    el.voiceButton.classList.toggle("is-listening", value);
-    el.voiceButton.textContent = value ? "■" : "🎙";
-    el.voiceButton.title = t(value ? "stopVoice" : "voiceInput");
-    el.voiceButton.setAttribute("aria-label", el.voiceButton.title);
+    if (el.voiceModeButton) {
+      el.voiceModeButton.classList.toggle("is-listening", value);
+      el.voiceModeButton.textContent = value ? "●" : (voiceMode ? "◉" : "◯");
+      el.voiceModeButton.title = t(value ? "stopVoice" : (voiceMode ? "voiceModeStop" : "voiceModeStart"));
+      el.voiceModeButton.setAttribute("aria-label", el.voiceModeButton.title);
+    }
   }
   function setVoiceMode(value) {
     voiceMode = value;
@@ -644,30 +644,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       if (voiceMode) voiceRestartTimer = setTimeout(startVoiceRecognition, 900);
     }
   }
-  function toggleVoiceInput() {
-    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { showError(t("voiceUnsupported")); return; }
-    if (isListening && recognition) { recognition.stop(); return; }
-    showError("");
-    recognition = new SpeechRecognition();
-    recognition.lang = state.lang === "ar" ? "ar-DZ" : "en-US";
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    recognition.onstart = function () { setListening(true); };
-    recognition.onresult = function (event) {
-      var transcript = "";
-      for (var i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
-      if (transcript) { el.input.value = transcript; autosize(); }
-    };
-    recognition.onerror = function (event) {
-      setListening(false);
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") showError(t("voiceDenied"));
-      else if (event.error !== "no-speech" && event.error !== "aborted") showError(t("errGeneric"));
-    };
-    recognition.onend = function () { setListening(false); recognition = null; };
-    try { recognition.start(); } catch (err) { setListening(false); showError(t("errGeneric")); }
-  }
   function speakVoiceReply(text) {
     if (!voiceMode || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
@@ -684,7 +660,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   }
 
   function bind() {
-    if (el.voiceButton) el.voiceButton.addEventListener("click", toggleVoiceInput);
     if (el.voiceModeButton) el.voiceModeButton.addEventListener("click", function () {
       showError("");
       setVoiceMode(!voiceMode);
