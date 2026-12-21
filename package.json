@@ -1,0 +1,1 @@
+{"name":"hiwar","private":true,"scripts":{"test":"node --test tests/chat.test.js"}}
