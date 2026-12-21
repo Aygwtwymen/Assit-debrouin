@@ -1,5 +1,5 @@
 /* Hiwar extra features: modes, files+RAG, share/export, canvas, dashboard,
-   onboarding, plans, feedback, usage log, cache/retry, image generation UI.
+   onboarding, plans, feedback, usage log, cache/retry.
    Loaded after account.js so its fetch wrapper is the outermost one. */
 (function () {
   "use strict";
@@ -237,20 +237,6 @@
       imgInput.value = "";
     });
     tools.insertBefore(attachLabel, tools.firstChild);
-
-    // image generation (optional; needs server key/model)
-    tools.insertBefore(btn("🎨", "توليد صورة", async function () {
-      var prompt = window.prompt("وصف الصورة:");
-      if (!prompt) return;
-      toast("جارٍ توليد الصورة…");
-      try {
-        var r = await innerFetch("/api/image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt }) });
-        var d = await r.json().catch(function () { return {}; });
-        if (!r.ok || !d.image) throw new Error(d.error && d.error.message || "unavailable");
-        var m = modal("الصورة المولّدة", '<img alt="" style="max-width:100%;border-radius:12px" src="data:' + esc(d.mimeType || "image/png") + ";base64," + d.image + '">');
-        void m;
-      } catch (e) { toast("توليد الصور غير مفعّل: يحتاج مفتاح/نموذج صور في الخادم (IMAGE_MODEL)."); }
-    }), tools.firstChild);
 
     // share / export / canvas / dashboard in sidebar foot
     var foot = document.querySelector(".history-foot");
