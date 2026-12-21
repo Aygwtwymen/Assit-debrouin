@@ -150,7 +150,6 @@
         }
         session = result.data.session; write(AUTH_STORE, session);
         await loadProfile(); renderAccount();
-        if (profile && !profile.onboarding_completed) showOnboarding(false);
         await syncCloudChats(true); closePanel();
       } catch (err) {
         setMessage(err.message || label("تعذر إكمال العملية.", "Could not complete the request."), true);
@@ -304,8 +303,7 @@
         write(AUTH_STORE, session);
         await loadProfile();
         renderAccount();
-        if (profile && !profile.onboarding_completed) showOnboarding(false);
-        var landingNode = document.getElementById("landingScreen");
+          var landingNode = document.getElementById("landingScreen");
         if (landingNode) landingNode.style.display = "none";
         await syncCloudChats(true);
       } else {
@@ -451,10 +449,11 @@
         var payload = JSON.parse(init.body);
         if (Array.isArray(payload)) {
           var wrappedPayload = { messages: payload, accessToken: session.access_token };
-          if (profile && profile.onboarding_completed) {
+          if (profile) {
             wrappedPayload.userProfile = {
               displayName: String(profile.display_name || "").slice(0, 60),
-              assistantName: String(profile.assistant_name || "حوار").slice(0, 40)
+              assistantName: String(profile.assistant_name || "حوار").slice(0, 40),
+              onboardingCompleted: !!profile.onboarding_completed
             };
           }
           init.body = JSON.stringify(wrappedPayload);
