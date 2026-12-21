@@ -460,7 +460,7 @@
         }
         else if (payload && typeof payload === "object") {
           payload.accessToken = session.access_token;
-          if (profile && profile.onboarding_completed) {
+          if (profile) {
             payload.userProfile = {
               displayName: String(profile.display_name || "").slice(0, 60),
               assistantName: String(profile.assistant_name || "حوار").slice(0, 40)
@@ -533,7 +533,6 @@
       }
       session = result.data.session; write(AUTH_STORE, session);
       await loadProfile(); renderAccount();
-      if (profile && !profile.onboarding_completed) showOnboarding(false);
       await syncCloudChats(true); if (landing) landing.style.display = "none";
     } catch (error) {
       showLandingMessage(error.message || "Could not complete sign in.", true);
