@@ -202,7 +202,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     } catch (e) { /* ignore */ }
   }
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { if (typeof showError === "function") showError(state.lang === "ar" ? "امتلأت مساحة التخزين المحلية؛ احذف محادثات قديمة أو صوراً." : "Local storage is full; delete old chats or images."); }
   }
 
   function t(key) { return I18N[state.lang][key]; }
@@ -225,7 +225,6 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     });
     el.langBtn.textContent = state.lang === "ar" ? "English" : "العربية";
     el.send.setAttribute("aria-label", t(phase === "idle" ? "send" : "stop"));
-    if (el.voiceButton) { el.voiceButton.title = t(isListening ? "stopVoice" : "voiceInput"); el.voiceButton.setAttribute("aria-label", el.voiceButton.title); }
     renderChips();
     renderSidebar();
     renderThread();
@@ -298,9 +297,9 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       body.innerHTML = window.renderMarkdown(content || "", t("copy"));
     } else {
       body.textContent = content || "";
-      if (image && image.dataUrl) {
+      if (image && (image.dataUrl || image.data)) {
         var imageEl = document.createElement("img");
-        imageEl.className = "message-image"; imageEl.src = image.dataUrl; imageEl.alt = "User attached image";
+        imageEl.className = "message-image"; imageEl.src = image.dataUrl || ("data:" + (image.mimeType || "image/jpeg") + ";base64," + image.data); imageEl.alt = "User attached image";
         imageEl.loading = "lazy"; body.appendChild(imageEl);
       }
       wrap.appendChild(body);
@@ -378,6 +377,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
 
   // ---------- chats ----------
   function newChat() {
+    if (phase !== "idle") return;
     var cur = active();
     if (cur && cur.messages.length === 0) { closeSide(); el.input.focus(); return; }
     var c = { id: uid(), title: "", messages: [], updated: Date.now() };
@@ -387,14 +387,14 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   }
 
   function openChat(id) {
-    if (phase !== "idle") stop();
+    if (phase !== "idle") return;
     state.activeId = id; save();
     showError(""); renderSidebar(); renderThread(); closeSide();
   }
 
   function removeChat(id) {
+    if (phase !== "idle") return;
     if (!window.confirm(t("confirmDel"))) return;
-    if (phase !== "idle" && id === state.activeId) stop();
     state.chats = state.chats.filter(function (c) { return c.id !== id; });
     if (state.activeId === id) {
       state.activeId = null;
@@ -416,10 +416,10 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
         finishReveal = null; resolve();
       }
       function step() {
-        i = Math.min(total, i + Math.max(2, Math.ceil(total / 200)));
-        body.innerHTML = window.renderMarkdown(text.slice(0, i), t("copy"));
+        i = Math.min(total, i + Math.max(8, Math.ceil(total / 60)));
+        body.textContent = text.slice(0, i);
         el.thread.scrollTop = el.thread.scrollHeight;
-        if (i >= total) finish(); else timer = setTimeout(step, 16);
+        if (i >= total) finish(); else timer = setTimeout(step, 24);
       }
       finishReveal = finish;
       step();
@@ -441,10 +441,10 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   function regenerate() {
     var chat = active();
     if (!chat || phase !== "idle" || !chat.messages.length) return;
-    if (chat.messages[chat.messages.length - 1].role === "assistant") chat.messages.pop();
-    save();
-    renderThread();
-    request(chat);
+    var previous = null;
+    if (chat.messages[chat.messages.length - 1].role === "assistant") previous = chat.messages.pop();
+    save(); renderThread();
+    request(chat, null, previous);
   }
 
   var pendingImage = null;
@@ -466,7 +466,12 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     var chat = active();
     if (!chat) { newChat(); chat = active(); }
     showError("");
-    var imageForMessage = pendingImage;
+    if (document.body.classList.contains("hiwar-guest") && !document.body.classList.contains("hiwar-authenticated")) {
+      var guestCount = Number(localStorage.getItem("hiwar.guest.count") || 0);
+      if (guestCount >= 10) { showError(state.lang === "ar" ? "وصلت إلى حد الضيف (10 رسائل). سجّل الدخول للمتابعة." : "Guest limit reached (10 messages). Sign in to continue."); return; }
+      localStorage.setItem("hiwar.guest.count", String(guestCount + 1));
+    }
+    var imageForMessage = pendingImage ? { mimeType: pendingImage.mimeType, data: pendingImage.data } : null;
     chat.messages.push({ role: "user", content: text, ...(imageForMessage ? { image: imageForMessage } : {}) });
     pendingImage = null; updateImagePreview();
     if (!chat.title) chat.title = (text || "Image").length > 40 ? text.slice(0, 40) + "…" : (text || "Image");
@@ -477,7 +482,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     request(chat, text);
   }
 
-  function request(chat, restoreText) {
+  function request(chat, restoreText, previousReply) {
     setPhase("waiting");
     var typing = typingEl();
     controller = new AbortController();
@@ -488,6 +493,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
     var headers = { "Content-Type": "application/json" };
     var body = JSON.stringify(payload);
 
+    var timeoutId = setTimeout(function () { controller.abort(); }, 90000);
     fetch(url, { method: "POST", headers: headers, body: body, signal: controller.signal }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) { return { res: res, data: data }; });
     }).then(function (r) {
@@ -497,7 +503,9 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       }
       var reply = r.data.choices && r.data.choices[0] && r.data.choices[0].message && r.data.choices[0].message.content;
       if (!reply) throw new Error(t("errGeneric"));
+      clearTimeout(timeoutId);
       typing.remove();
+      if (state.activeId !== chat.id) { chat.messages.push({ role: "assistant", content: reply }); chat.updated = Date.now(); save(); renderSidebar(); return; }
       var o = addMessage("assistant", "");
       setPhase("revealing");
       return reveal(o.body, reply).then(function () {
@@ -507,7 +515,9 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
         renderThread();
       });
     }).catch(function (err) {
+      clearTimeout(timeoutId);
       typing.remove();
+      if (previousReply && err.name !== "AbortError") { chat.messages.push(previousReply); save(); renderThread(); }
       if (err.name === "AbortError") return;
       var msg = err instanceof TypeError ? t("errNetwork") : err.message;
       showError(msg);
@@ -537,6 +547,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   }
 
   var recognition = null;
+  var voiceCancelledByUser = false;
   var isListening = false;
   var voiceMode = false;
   var voiceRestartTimer = null;
@@ -552,6 +563,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   function setVoiceMode(value) {
     voiceMode = value;
     if (!value) {
+      voiceCancelledByUser = true;
       if (voiceRestartTimer) clearTimeout(voiceRestartTimer);
       voiceRestartTimer = null;
       if (recognition) { try { recognition.stop(); } catch (e) {} }
@@ -562,7 +574,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       el.voiceModeButton.title = t(value ? "voiceModeStop" : "voiceModeStart");
       el.voiceModeButton.setAttribute("aria-label", el.voiceModeButton.title);
     }
-    if (value) startVoiceRecognition();
+    if (value) { voiceCancelledByUser = false; startVoiceRecognition(); }
     else setListening(false);
   }
   function startVoiceRecognition() {
@@ -651,7 +663,7 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
       if (silenceTimer) clearTimeout(silenceTimer);
       setListening(false);
       recognition = null;
-      if (finalTranscript.trim() && !submitted) {
+      if (finalTranscript.trim() && !submitted && !voiceCancelledByUser && voiceMode) {
         submitRecognizedSpeech();
         return;
       }
@@ -682,7 +694,20 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
           showError("اختر صورة PNG أو JPG أو WEBP أو GIF بحجم لا يتجاوز 2MB."); el.imageInput.value = ""; return;
         }
         var reader = new FileReader();
-        reader.onload = function () { pendingImage = { mimeType: file.type, dataUrl: String(reader.result), data: String(reader.result).split(",")[1] || "" }; showError(""); updateImagePreview(); };
+        reader.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            var dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            pendingImage = { mimeType: "image/jpeg", dataUrl: dataUrl, data: dataUrl.split(",")[1] || "" };
+            showError(""); updateImagePreview();
+          };
+          img.onerror = function () { showError("تعذرت قراءة الصورة. حاول مجدداً."); };
+          img.src = String(reader.result);
+        };
         reader.onerror = function () { showError("تعذرت قراءة الصورة. حاول مجدداً."); };
         reader.readAsDataURL(file);
       });
@@ -722,10 +747,8 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   // ---------- first-run key setup ----------
   // Public website: visitors never enter provider API keys.
   // The site owner's Gemini key is configured only in Vercel Environment Variables.
-  var setupForm = $("setup");
-  if (setupForm) setupForm.hidden = true;
-
   window.addEventListener("hiwar:cloud-sync", function () {
+    if (phase !== "idle") return;
     load();
     if (!active() && state.chats.length) {
       state.activeId = state.chats.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); })[0].id;

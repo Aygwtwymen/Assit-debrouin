@@ -34,12 +34,13 @@ public class Server {
         FILES.put("/index.html", new String[]{"index.html", "text/html; charset=utf-8"});
         FILES.put("/style.css", new String[]{"style.css", "text/css; charset=utf-8"});
         FILES.put("/script.js", new String[]{"script.js", "application/javascript; charset=utf-8"});
+        FILES.put("/account.js", new String[]{"account.js", "application/javascript; charset=utf-8"});
     }
 
     static final Map<String, String> DOTENV = new HashMap<>();
     static final Map<String, Deque<Long>> HITS = new ConcurrentHashMap<>();
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
-    static final int MAX_BODY = 200_000;
+    static final int MAX_BODY = 3_000_000;
     static final int RATE_LIMIT_PER_MINUTE = 12;
 
     static volatile String apiKey;
@@ -67,7 +68,6 @@ public class Server {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/api/chat", Server::handleChat);
         server.createContext("/api/status", Server::handleStatus);
-        server.createContext("/api/setup", Server::handleSetup);
         server.createContext("/", Server::handleStatic);
         server.setExecutor(Executors.newFixedThreadPool(16));
         server.start();
@@ -107,44 +107,7 @@ public class Server {
     // ---------- first-run key setup (only from this computer) ----------
 
     static void handleStatus(HttpExchange ex) throws IOException {
-        sendJson(ex, 200, "{\"ready\":" + !apiKey.isEmpty() + "}");
-    }
-
-    static void handleSetup(HttpExchange ex) throws IOException {
-        if (!"POST".equals(ex.getRequestMethod())) {
-            sendJson(ex, 405, error("Use POST."));
-            return;
-        }
-        boolean local = ex.getRemoteAddress().getAddress().isLoopbackAddress()
-                && ex.getRequestHeaders().getFirst("X-Forwarded-For") == null;
-        if (!local) {
-            sendJson(ex, 403, error("Setup is only allowed from the computer running the server. Set GROQ_API_KEY on your host instead."));
-            return;
-        }
-        String key = new String(ex.getRequestBody().readNBytes(1000), StandardCharsets.UTF_8).trim();
-        if (!key.matches("[A-Za-z0-9_\\-]{20,200}")) {
-            sendJson(ex, 400, error("That does not look like a valid API key."));
-            return;
-        }
-        try {
-            saveKey(key);
-            apiKey = key;
-            sendJson(ex, 200, "{\"ready\":true}");
-        } catch (IOException e) {
-            sendJson(ex, 500, error("Could not save .env: " + e.getMessage()));
-        }
-    }
-
-    static void saveKey(String key) throws IOException {
-        Path p = Paths.get(".env");
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        if (Files.exists(p)) {
-            for (String l : Files.readAllLines(p, StandardCharsets.UTF_8)) {
-                if (!l.trim().startsWith("GROQ_API_KEY")) lines.add(l);
-            }
-        }
-        lines.add("GROQ_API_KEY=" + key);
-        Files.write(p, lines, StandardCharsets.UTF_8);
+        sendJson(ex, apiKey.isEmpty() ? 503 : 200, "{\"ready\":" + !apiKey.isEmpty() + ",\"providers\":{\"groq\":" + !apiKey.isEmpty() + "}}");
     }
 
     // ---------- /api/chat ----------
@@ -169,13 +132,17 @@ public class Server {
                 return;
             }
 
-            // The browser sends only the messages array: [{"role":"user","content":"..."}]
             String body = new String(raw, StandardCharsets.UTF_8).trim();
-            if (!body.startsWith("[") || !body.endsWith("]")) {
-                sendJson(ex, 400, error("Body must be a JSON array of messages."));
+            String messagesJson = extractMessages(body);
+            if (messagesJson == null) {
+                sendJson(ex, 400, error("Body must be a JSON array of messages or an object with a messages array."));
                 return;
             }
-            String inner = body.substring(1, body.length() - 1).trim();
+            if (messagesJson.contains("\"image\"")) {
+                sendJson(ex, 400, error("Image messages are not supported by the Java/Groq backend; use the Vercel deployment."));
+                return;
+            }
+            String inner = messagesJson.substring(1, messagesJson.length() - 1).trim();
             if (inner.isEmpty()) {
                 sendJson(ex, 400, error("No messages."));
                 return;
@@ -207,6 +174,32 @@ public class Server {
             System.err.println("Chat error: " + e);
             sendJson(ex, 500, error("Could not reach the AI service."));
         }
+    }
+
+    static String extractMessages(String body) {
+        int start;
+        if (body.startsWith("[")) start = 0;
+        else {
+            int key = body.indexOf("\"messages\"");
+            if (key < 0) return null;
+            start = body.indexOf('[', key);
+            if (start < 0) return null;
+        }
+        int depth = 0; boolean inString = false; boolean escaped = false;
+        for (int i = start; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (c == '\\') escaped = true;
+                else if (c == '"') inString = false;
+            } else if (c == '"') inString = true;
+            else if (c == '[' || c == '{') depth++;
+            else if (c == ']' || c == '}') {
+                depth--;
+                if (depth == 0) return body.substring(start, i + 1);
+            }
+        }
+        return null;
     }
 
     static String clientIp(HttpExchange ex) {

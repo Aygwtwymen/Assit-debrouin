@@ -5,9 +5,10 @@
 
   var SUPABASE_URL = "https://uvugbolmnevjkmfcjiyo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_ts7TWcza7HXvfvBPWxtvdA_XPUTGwZo";
-  var authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  var supabaseReady = !!(window.supabase && window.supabase.createClient);
+  var authClient = supabaseReady ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" }
-  });
+  }) : null;
   var AUTH_STORE = "hiwar.auth.v1";
   var MAP_STORE = "hiwar.cloud.map.v1";
   var session = null;
@@ -33,6 +34,7 @@
   async function sb(path, options, token) {
     options = options || {};
     options.headers = Object.assign({}, authHeaders(token || (session && session.access_token)), options.headers || {});
+    if (!options.signal && window.AbortSignal && AbortSignal.timeout) options.signal = AbortSignal.timeout(15000);
     var response = await fetch(SUPABASE_URL + path, options);
     var data = await response.json().catch(function () { return {}; });
     if (!response.ok) {
@@ -63,8 +65,17 @@
   var content = document.getElementById("accountContent");
   var accountButton = document.getElementById("accountBtn");
 
-  function openPanel() { renderAccount(); backdrop.classList.add("open"); }
-  function closePanel() { backdrop.classList.remove("open"); }
+  var lastFocus = null;
+  function openPanel() { lastFocus = document.activeElement; renderAccount(); backdrop.classList.add("open"); var f = backdrop.querySelector("button,input,textarea,select"); if (f) f.focus(); }
+  function closePanel() { backdrop.classList.remove("open"); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+  backdrop.addEventListener("keydown", function (e) {
+    if (e.key !== "Tab") return;
+    var items = Array.from(backdrop.querySelectorAll("button,input,textarea,select,a[href]")).filter(function (n) { return !n.disabled && n.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   accountButton.addEventListener("click", openPanel);
   document.getElementById("accountClose").addEventListener("click", closePanel);
   backdrop.addEventListener("click", function (e) { if (e.target === backdrop) closePanel(); });
@@ -148,8 +159,15 @@
   }
 
   async function signOut() {
-    try { await authClient.auth.signOut(); } catch (e) {}
-    session = null; localStorage.removeItem(AUTH_STORE); renderAccount(); showLandingHome();
+    try { if (authClient) await authClient.auth.signOut(); } catch (e) {}
+    session = null; profile = null;
+    localStorage.removeItem(AUTH_STORE); localStorage.removeItem(MAP_STORE); localStorage.removeItem(OWNER_STORE);
+    saveChatStore({ chats: [], activeId: null });
+    document.body.classList.remove("hiwar-authenticated", "hiwar-guest");
+    var landingNode = document.getElementById("landingScreen");
+    if (landingNode) landingNode.style.display = "";
+    closePanel(); renderAccount(); showLandingHome();
+    window.dispatchEvent(new CustomEvent("hiwar:cloud-sync", { detail: { chats: 0 } }));
   }
 
   function escapeHtml(value) {
@@ -177,7 +195,7 @@
     var overlay = document.createElement("div");
     overlay.id = "hiwarOnboarding";
     overlay.className = "hiwar-onboarding-backdrop";
-    overlay.innerHTML = '<section class="hiwar-onboarding" role="dialog" aria-modal="true" aria-labelledby="hiwarOnboardingTitle">' +
+    overlay.innerHTML = '<section class="hiwar-onboarding" role="dialog" aria-modal="true" aria-labelledby="hiwarOnboardingTitle">' + '<button class="account-close" id="hiwarOnboardingClose" type="button" aria-label="Close" style="float:inline-end">×</button>' +
       '<h2 id="hiwarOnboardingTitle"></h2>' +
       '<p class="account-muted">' + label("قبل أن نبدأ، أخبرني كيف تحب أن أناديك، وما الاسم الذي تفضّل أن تناديني به.", "Before we begin, tell me what you would like me to call you, and what you would like to call me.") + '</p>' +
       '<form id="hiwarOnboardingForm">' +
@@ -189,6 +207,9 @@
       '<button class="account-primary" id="hiwarOnboardingSave" type="submit">' + label("حفظ والمتابعة", "Save and continue") + '</button>' +
       '</form><p class="account-message" id="hiwarOnboardingMessage" aria-live="polite"></p></section>';
     document.body.appendChild(overlay);
+    overlay.querySelector("#hiwarOnboardingClose").addEventListener("click", function () { overlay.remove(); });
+    overlay.addEventListener("keydown", function (e) { if (e.key === "Escape") overlay.remove(); });
+    setTimeout(function () { var n = document.getElementById("hiwarDisplayName"); if (n) n.focus(); }, 0);
     document.getElementById("hiwarOnboardingTitle").textContent = editing ? label("تفضيلاتك مع حوار", "Your Hiwar preferences") : label("أهلًا بك في حوار 👋", "Welcome to Hiwar 👋");
     document.getElementById("hiwarDisplayName").value = profile && profile.display_name || "";
     document.getElementById("hiwarAssistantName").value = profile && profile.assistant_name || "حوار";
@@ -274,6 +295,7 @@
   }
 
   async function restoreSession() {
+    if (!authClient) { renderAccount(); showLandingMessage("تعذر تحميل خدمة الحسابات. يمكنك المتابعة كضيف. / Account service failed to load; continue as guest.", true); return; }
     try {
       var result = await authClient.auth.getSession();
       if (result.error) throw result.error;
@@ -363,8 +385,9 @@
           headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify({ id: mapping.cloudId, user_id: session.user.id, title: chat.title || "New chat", updated_at: new Date(chat.updated || Date.now()).toISOString() })
         });
-        var start = mapping.synced || 0;
-        var pending = chat.messages.slice(start);
+        var start = Math.min(mapping.synced || 0, chat.messages.length);
+        // Messages already carrying cloudId need no re-push; push only unsynced ones.
+        var pending = chat.messages.filter(function (m) { return !m.cloudId; });
         for (var k = 0; k < pending.length; k++) {
           var message = pending[k];
           if (!message.cloudId) {
@@ -376,9 +399,22 @@
             headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
             body: JSON.stringify({ id: message.cloudId, conversation_id: mapping.cloudId, user_id: session.user.id, role: message.role, content: message.content })
           });
-          mapping.synced = start + k + 1;
+          mapping.synced = chat.messages.filter(function (m) { return m.cloudId; }).length;
           write(MAP_STORE, map);
         }
+      }
+      var newest = read("hiwar.v1", {});
+      if (Array.isArray(newest.chats)) {
+        newest.chats.forEach(function (nc) {
+          var ec = chats.find(function (c) { return c.id === nc.id; });
+          if (!ec) chats.push(nc);
+          else (nc.messages || []).forEach(function (nm) {
+            var exists = (ec.messages || []).some(function (em) { return (nm.cloudId && em.cloudId === nm.cloudId) || (em.role === nm.role && em.content === nm.content); });
+            if (!exists) ec.messages.push(nm);
+          });
+        });
+        saved.chats = chats;
+        if (newest.activeId) saved.activeId = newest.activeId;
       }
       saveChatStore(saved);
       if (refreshUI) {
@@ -459,8 +495,8 @@
   }
   document.getElementById("landingStart").addEventListener("click", showLandingAuth);
   document.getElementById("landingLearn").addEventListener("click", function () {
-    document.querySelector(".landing-description").textContent =
-      "Hiwar is a space for thoughtful conversations, creative exploration, and useful answers — shaped around the way you think.";
+    var box = document.getElementById("landingAbout");
+    if (box) { box.hidden = !box.hidden; this.setAttribute("aria-expanded", String(!box.hidden)); }
   });
   document.getElementById("landingBack").addEventListener("click", showLandingHome);
   document.getElementById("googleSignIn").addEventListener("click", async function () {
@@ -505,5 +541,17 @@
     } finally { button.disabled = false; }
   });
 
+  if (authClient && authClient.auth.onAuthStateChange) {
+    authClient.auth.onAuthStateChange(function (event, newSession) {
+      session = newSession || null;
+      if (session) { write(AUTH_STORE, session); loadProfile().then(renderAccount).catch(function () {}); }
+      else { profile = null; localStorage.removeItem(AUTH_STORE); renderAccount(); }
+    });
+  }
+  var guestBtn = document.getElementById("landingGuest");
+  if (guestBtn) guestBtn.addEventListener("click", function () {
+    document.body.classList.add("hiwar-guest");
+    if (landing) landing.style.display = "none";
+  });
   restoreSession();
 })();

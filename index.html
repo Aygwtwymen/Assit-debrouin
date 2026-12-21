@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,14 +17,16 @@
   <section class="landing-screen" id="landingScreen">
     <div class="landing-center">
       <div class="landing-mark"><span>H</span><i></i></div>
-      <p class="landing-eyebrow">A SPACE TO THINK, CREATE & EXPLORE</p>
-      <h1>Meet <span>Hiwar</span>.</h1>
-      <p class="landing-description">A thoughtful AI companion for your questions, ideas, and everyday discoveries.</p>
+      <p class="landing-eyebrow">مساحة للتفكير والإبداع والاستكشاف · A SPACE TO THINK</p>
+      <h1>تعرّف على <span>حوار</span></h1>
+      <p class="landing-description">رفيق ذكاء اصطناعي مدروس لأسئلتك وأفكارك واكتشافاتك اليومية، بالعربية والدارجة والإنجليزية.</p>
       <div class="landing-actions">
-        <button class="landing-primary" id="landingStart" type="button">Start a conversation <span>↗</span></button>
-        <button class="landing-secondary" id="landingLearn" type="button">Get to know Hiwar</button>
+        <button class="landing-primary" id="landingStart" type="button">ابدأ المحادثة <span>↗</span></button>
+        <button class="landing-secondary" id="landingLearn" type="button" aria-expanded="false" aria-controls="landingAbout">تعرّف على حوار</button>
       </div>
-      <p class="landing-footnote">Your space for curiosity. Your conversations, in one place.</p>
+      <div class="landing-about" id="landingAbout" hidden><p>حوار يساعدك على التفكير والتعلّم والبحث والإبداع، يفهم الصور، ويتذكر ما تختار حفظه في حسابك. طوّره أيمن.</p><p dir="ltr">Hiwar helps you think, learn, search and create, understands images, and remembers only what you choose to save.</p></div>
+      <button class="landing-secondary" id="landingGuest" type="button">المتابعة كضيف (10 رسائل)</button>
+      <p class="landing-footnote">مساحتك للفضول. محادثاتك في مكان واحد.</p>
     </div>
     <div class="landing-auth" id="landingAuth" hidden>
       <button class="landing-back" id="landingBack" type="button">← Back</button>
@@ -45,11 +47,6 @@
   <div class="app-frame">
     <header class="topbar">
       <div class="top-brand"><img class="logo" alt="" width="34" height="34" /><span>Hiwar</span></div>
-      <nav class="top-nav" aria-label="Main navigation">
-        <span class="nav-item muted">Home</span>
-        <span class="nav-item active">AI Chat</span>
-        <span class="nav-item muted">Workspace</span>
-      </nav>
       <div class="top-actions">
         <button class="round-btn" id="themeBtn" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
         <button class="round-btn lang-top" id="langBtn" type="button">العربية</button>
@@ -59,13 +56,6 @@
     </header>
 
     <div class="workspace">
-      <aside class="icon-rail" aria-label="Quick navigation">
-        <div class="rail-orb active"><span>✧</span></div>
-        <div class="rail-orb"><span>▤</span></div>
-        <div class="rail-orb"><span>◫</span></div>
-        <div class="rail-spacer"></div>
-        <div class="rail-orb"><span>⚙</span></div>
-      </aside>
 
       <main class="main">
         <div class="bar">
@@ -115,14 +105,13 @@
         <nav class="chat-list" id="chatList"></nav>
         <div class="history-foot">
           <div class="history-note"><span class="note-dot"></span><span data-i18n="privateNote">Your conversations stay in this browser.</span></div>
-          <button class="foot-btn" type="button" id="historyThemeBtn" hidden></button>
         </div>
       </aside>
     </div>
   </div>
   <div class="scrim" id="scrim"></div>
   <script src="script.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
   <script src="account.js"></script>
 </body>
 </html>

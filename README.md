@@ -1,43 +1,33 @@
 # Hiwar — Public AI Chat
 
-Hiwar is an Arabic/English AI chat website. Visitors do **not** need their own API key. The site owner configures one Gemini key privately in Vercel; the browser never receives it.
+Hiwar is an Arabic/English (incl. Algerian dialect) AI chat website by Aymen.
+Visitors do not need their own API key; keys live only in server environment variables.
 
-## Deploy on Vercel (recommended for the current site)
+## Deploy on Vercel (recommended)
+Settings → Environment Variables, then redeploy:
+- `GEMINI_API_KEY` (vision + search grounding) and/or `GROQ_API_KEY` (fast text + browser search)
+- Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`), `GROQ_MODEL`, `GROQ_SEARCH_MODEL`
+- Optional Supabase overrides: `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable key; RLS in `supabase/schema.sql` protects data)
 
-1. Open the Vercel project currently serving your Hiwar website.
-2. Go to **Settings → Environment Variables**.
-3. Add `GEMINI_API_KEY` with a newly created private Gemini API key.
-4. Optionally add `GEMINI_MODEL` = `gemini-2.5-flash`.
-5. Save, then redeploy the latest deployment so the new environment variables are applied.
-6. Open the website and send a test message. Visitors should not be asked for a key.
-
-Vercel automatically deploys the `api/chat.js` and `api/status.js` serverless functions from this repository.
+Features: guest mode (10 messages), accounts with cloud sync + user-chosen memory,
+image understanding, web search with sources, weather via Open-Meteo, voice input.
 
 ## Run locally (optional Java/Groq backend)
-
-Requires JDK 17 or newer. Set `GROQ_API_KEY` in your environment, then run `java Server.java`.
-
-Windows PowerShell:
-```powershell
-$env:GROQ_API_KEY="your_private_groq_key"
-java Server.java
-```
-
-Open http://localhost:3000.
+Requires JDK 17+. Set `GROQ_API_KEY`, then `java Server.java`, open http://localhost:3000.
+Note: the Java backend is text-only (no image messages) and has no Supabase memory injection.
 
 ## Security
+- Never commit API keys. Revoke any shared key.
+- `/api/chat` has in-memory per-IP rate limiting (20/min) and request-size limits;
+  for large public traffic add a durable limiter / Turnstile in front.
+- Profile names are sanitized and treated as data, not instructions.
 
-- Never commit API keys to GitHub or place them in frontend files.
-- If a key has been shared in a chat, screenshot, public issue, or source file, revoke it and create a replacement.
-- The Vercel function reads the key only from server-side Environment Variables.
-- Before a public launch, add rate limiting/abuse protection and monitor provider usage and quotas.
-- Model availability, quotas, and pricing are controlled by the provider and may change.
+## Tests
+`npm test` (node:test) + syntax checks; CI in `.github/workflows/ci.yml`.
 
 ## Project files
-
-- `index.html` — page structure
-- `style.css` — styling
-- `script.js` — chat interface
-- `api/chat.js` — secure Vercel Gemini API proxy
-- `api/status.js` — backend readiness endpoint
+- `index.html`, `style.css`, `script.js` — chat interface
+- `account.js` — Supabase auth, cloud sync, memory, guest mode
+- `api/chat.js` — Vercel Gemini/Groq proxy; `api/status.js` — provider readiness
 - `Server.java` — optional local/Render Groq backend
+- `supabase/schema.sql` — schema + owner-only RLS policies
