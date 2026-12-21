@@ -1,1 +1,7 @@
-{"name":"hiwar","private":true,"scripts":{"test":"node --test tests/chat.test.js"}}
+{
+  "name": "hiwar",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/chat.test.js tests/features.test.js"
+  }
+}
