@@ -30,9 +30,9 @@ test("prompt stays short and documents stay out of it", () => {
   const prompt = buildSystemPrompt({ mode: "teacher", profile: { displayName: "Aymen<script>" }, search: false });
   assert.ok(prompt.includes("teacher"));
   assert.ok(prompt.length < 20000);
-  assert.equal(prompt.includes("SALMA"), false);
+  assert.ok(prompt.includes("SALMA-INSPIRED CONVERSATIONAL PERSONALITY"));
   assert.equal(prompt.includes("<script>"), false);
-  assert.ok(prompt.includes("created and developed by Aymen"));
+  assert.ok(prompt.includes("Hiwar was developed by Aymen"));
 });
 
 test("client system role and document text do not enter the system message", () => {
