@@ -16,6 +16,7 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import okhttp3.*;
+import io.noties.markwon.Markwon;
 import org.json.*;
 
 public final class MainActivity extends Activity {
@@ -24,6 +25,7 @@ public final class MainActivity extends Activity {
   private static final String CHAT="https://aymenchatbot.vercel.app/api/chat";
   private static final MediaType JSON=MediaType.parse("application/json; charset=utf-8");
   private final OkHttpClient http=new OkHttpClient.Builder().callTimeout(100,TimeUnit.SECONDS).build();
+  private Markwon markdown;
   private final int BG=Color.rgb(3,7,4), PANEL=Color.rgb(14,12,10), PANEL2=Color.rgb(29,16,12), MINT=Color.rgb(236,122,80), MUTED=Color.rgb(158,151,139), WHITE=Color.rgb(242,244,217);
   private SharedPreferences prefs;
   private String token="",refreshToken="",email="",mode="general",profileName="",userId="",conversationId="";
@@ -41,6 +43,7 @@ public final class MainActivity extends Activity {
   @Override public void onCreate(Bundle b){
     super.onCreate(b); getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
     getWindow().getDecorView().setSystemUiVisibility(0);
+    markdown=Markwon.create(this);
     prefs=getSharedPreferences("hiwar_native",MODE_PRIVATE);
     token=prefs.getString("token","");refreshToken=prefs.getString("refresh","");email=prefs.getString("email","");
     mode=prefs.getString("mode","general");profileName=prefs.getString("profile","");userId=prefs.getString("user_id","");conversationId=prefs.getString("conversation_id","");
@@ -228,5 +231,5 @@ public final class MainActivity extends Activity {
     });
   }
   private void finish(TextView loading,String answer){if(loading.getParent()==feed)feed.removeView(loading);addBubble(answer,false);busy=false;if(composer!=null)composer.setEnabled(true);if(sendButton!=null)sendButton.setEnabled(true);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
-  private void addBubble(String value,boolean user){TextView b=label(value,15,user?Color.rgb(35,12,5):WHITE,false);b.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(13),dp(15),dp(13));b.setBackground(bg(user?MINT:PANEL2,19,user?0:Color.rgb(86,47,34)));b.setTextIsSelectable(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?(int)(getResources().getDisplayMetrics().widthPixels*.79f):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(dp(2),dp(7),dp(2),dp(7));feed.addView(b,p);}
+  private void addBubble(String value,boolean user){TextView b=label("",15,user?Color.rgb(35,12,5):WHITE,false);b.setGravity(Gravity.RIGHT);b.setPadding(dp(15),dp(13),dp(15),dp(13));b.setBackground(bg(user?MINT:PANEL2,19,user?0:Color.rgb(86,47,34)));b.setTextIsSelectable(true);try{markdown.setMarkdown(b,value==null?"":value);}catch(Exception ignored){b.setText(value==null?"":value);}b.setOnLongClickListener(v->{android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("رسالة حوار",value==null?"":value));Toast.makeText(this,"تم نسخ الرسالة",Toast.LENGTH_SHORT).show();return true;});LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?(int)(getResources().getDisplayMetrics().widthPixels*.79f):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(dp(2),dp(7),dp(2),dp(7));feed.addView(b,p);}
 }
