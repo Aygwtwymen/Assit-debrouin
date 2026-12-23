@@ -1,6 +1,7 @@
 package com.aymen.hiwar;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.*;
 import android.graphics.*;
@@ -123,7 +124,7 @@ public final class MainActivity extends Activity {
   private String modeName(){for(String[] m:MODES)if(m[0].equals(mode))return m[1];return "عام";}
   private void chooseMode(){String[] names=new String[MODES.length];for(int i=0;i<MODES.length;i++)names[i]=MODES[i][1];new AlertDialog.Builder(this).setTitle("اختر وضع حوار").setItems(names,(d,w)->{mode=MODES[w][0];prefs.edit().putString("mode",mode).apply();modeLabel.setText(modeName());}).show();}
   private void showMenu(View anchor){PopupMenu p=new PopupMenu(this,anchor);p.getMenu().add("محادثة جديدة");p.getMenu().add("مسح المحادثة الحالية");p.getMenu().add("تغيير الوضع");p.getMenu().add("تسجيل الخروج");p.setOnMenuItemClickListener(item->{String s=item.getTitle().toString();if(s.equals("محادثة جديدة")){messages.clear();saveMessages();showChat();}else if(s.equals("مسح المحادثة الحالية")){messages.clear();saveMessages();showChat();}else if(s.equals("تغيير الوضع"))chooseMode();else if(s.equals("تسجيل الخروج")){prefs.edit().clear().apply();token="";refreshToken="";email="";messages.clear();showAuth();}return true;});p.show();}
-  private void pickImage(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_IMAGE);}
+  private void pickImage(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_IMAGE);}
   @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==PICK_IMAGE&&result==RESULT_OK&&data!=null&&data.getData()!=null){try{Uri uri=data.getData();getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);byte[] bytes;try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))>0){out.write(b,0,n);if(out.size()>4*1024*1024)throw new IOException("الصورة كبيرة جداً");}bytes=out.toByteArray();}String mime=getContentResolver().getType(uri);if(mime==null)mime="image/jpeg";pendingImage=new JSONObject();pendingImage.put("mimeType",mime);pendingImage.put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));attachmentLabel.setText("تم إرفاق صورة ✓");attachmentLabel.setVisibility(View.VISIBLE);}catch(Exception e){Toast.makeText(this,"تعذر إرفاق الصورة أو أن حجمها كبير.",Toast.LENGTH_LONG).show();}}}
   private void sendMessage(){
     if(busy)return;String value=composer.getText().toString().trim();if(value.isEmpty()&&pendingImage==null)return;
