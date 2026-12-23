@@ -96,9 +96,9 @@
     var plan = localStorage.getItem("hiwar.plan") || "free";
     var today = new Date().toISOString().slice(0, 10);
     var usage = lsGet("hiwar.usage", []).filter(function (u) { return u.day === today; });
-    var limit = plan === "pro" ? 500 : 50;
+    var limit = plan === "pro" ? 80 : 50;
     if (usage.length >= limit) {
-      return new Response(JSON.stringify({ error: { message: "وصلت إلى حد الخطة " + (plan === "pro" ? "المدفوعة" : "المجانية") + " اليوم (" + limit + ")." } }),
+      return new Response(JSON.stringify({ error: { message: "وصلت إلى الحد المحلي اليوم (" + limit + "). هذا العدّاد في المتصفح فقط." } }),
         { status: 429, headers: { "Content-Type": "application/json" } });
     }
     var lastUser = messages.filter(function (m) { return m.role === "user"; }).pop();
@@ -238,7 +238,7 @@
           '<div class="feat-row"><button class="round-btn" id="planToggle">تبديل الخطة (دون دفع حقيقي)</button></div>' +
           (fails.length ? "<p>آخر فشل: " + esc(fails[fails.length - 1].q) + "</p>" : ""));
         m.querySelector("#planToggle").addEventListener("click", function () {
-          localStorage.setItem("hiwar.plan", plan === "pro" ? "free" : "pro"); m.remove(); toast("تم تبديل الخطة محلياً.");
+          localStorage.setItem("hiwar.plan", plan === "pro" ? "free" : "pro"); m.remove(); toast("تبديل محلي للتجربة فقط. السيرفر لا يعتبره اشتراكاً.");
         });
       }));
       foot.appendChild(row);

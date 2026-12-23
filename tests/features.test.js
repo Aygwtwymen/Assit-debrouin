@@ -1,5 +1,30 @@
-const test=require("node:test");const assert=require("node:assert");const fs=require("fs");
-test("features UI present",()=>{const f=fs.readFileSync("features.js","utf8");for(const k of ["retrieve","extractFile","Canvas","onboarded","hiwar.feedback","hiwar.usage","#share=","speechSynthesis"])assert.ok(f.includes(k),k);});
-test("server modes/docs/multi-image",()=>{const c=fs.readFileSync("api/chat.js","utf8");for(const k of ["MODE_INSTRUCTIONS","documentContext","safeImages","flash-lite","SECURITY:"])assert.ok(c.includes(k),k);});
-test("image generation endpoint removed",()=>{assert.equal(fs.existsSync("api/image.js"),false);});
-test("index loads features",()=>{const h=fs.readFileSync("index.html","utf8");assert.ok(h.includes("features.js")&&h.includes("features.css"));});
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const { execFileSync } = require("child_process");
+
+test("features UI present", () => {
+  const f = fs.readFileSync("features.js", "utf8");
+  for (const k of ["retrieve", "extractFile", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis"]) {
+    assert.ok(f.includes(k), k);
+  }
+});
+
+test("server modes, documents, and images", () => {
+  const c = ["api/chat.js", "lib/prompt.js", "lib/history.js", "lib/gemini.js"].map(p => fs.readFileSync(p, "utf8")).join("\n");
+  for (const k of ["teacher", "documentContext", "safeImages", "flash-lite", "untrusted"]) assert.ok(c.includes(k), k);
+});
+
+test("image generation endpoint stays removed", () => {
+  assert.equal(fs.existsSync("api/image.js"), false);
+});
+
+test("index loads features", () => {
+  const h = fs.readFileSync("index.html", "utf8");
+  assert.ok(h.includes("features.js") && h.includes("features.css"));
+});
+
+test("javascript syntax", () => {
+  const files = ["api/chat.js", "api/status.js", ...fs.readdirSync("lib").map(name => "lib/" + name)];
+  for (const file of files) execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
+});
