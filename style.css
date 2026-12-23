@@ -344,7 +344,7 @@ body{
 .topbar:after,.sidebar:after,.composer:after{
   content:"";position:absolute;pointer-events:none;inset:-1px;border-radius:inherit;
   background:linear-gradient(112deg,transparent 15%,rgba(255,255,255,.25) 27%,rgba(167,139,255,.12) 31%,transparent 43%);
-  transform:translateX(-130%);animation:glassSweep 12s ease-in-out infinite;
+  
   mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);
   -webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);
   padding:1px;
@@ -368,7 +368,7 @@ body{
 .main:after{
   content:"";position:absolute;z-index:0;pointer-events:none;inset:0;opacity:.4;
   background:linear-gradient(130deg,transparent 0 34%,rgba(160,143,255,.045) 48%,transparent 62%);
-  transform:translateX(-70%);animation:ambientGlass 18s ease-in-out infinite;
+  transform:none;opacity:.28;
 }
 .main>*{position:relative;z-index:1}
 .bar{border-bottom-color:rgba(190,181,255,.1)}
@@ -420,7 +420,7 @@ body{
 .composer:after{
   content:"";position:absolute;top:-80%;bottom:-80%;left:-35%;width:22%;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),rgba(174,157,255,.2),transparent);
-  transform:rotate(18deg);animation:composerShine 8s ease-in-out infinite;
+  transform:rotate(18deg);opacity:.45;
 }
 .composer:focus-within{
   border-color:rgba(183,153,255,.78);
@@ -471,7 +471,7 @@ body{
   overflow:hidden;
 }
 .landing-mark span{color:#c3aaff;text-shadow:0 0 24px rgba(175,141,255,.7)}
-.landing-mark:after{content:"";position:absolute;inset:-70% -20%;background:linear-gradient(110deg,transparent 42%,rgba(255,255,255,.25) 50%,transparent 58%);transform:translateX(-80%);animation:glassSweep 7s ease-in-out infinite}
+.landing-mark:after{content:"";position:absolute;inset:-70% -20%;background:linear-gradient(110deg,transparent 42%,rgba(255,255,255,.25) 50%,transparent 58%);transform:translateX(0);opacity:.45}
 .landing-eyebrow{color:#b69aff}
 .landing-center h1 span{color:#b49aff;text-shadow:0 0 42px rgba(145,112,255,.38)}
 .landing-primary{
@@ -496,9 +496,6 @@ body{
 }
 .account-primary,.hiwar-onboarding .account-primary{background:rgba(139,103,235,.18);border-color:rgba(177,146,255,.48);color:#c6afff}
 .account-secondary{border-color:rgba(184,172,255,.22)}
-@keyframes glassSweep{0%,12%{transform:translateX(-130%)}48%,100%{transform:translateX(130%)}}
-@keyframes composerShine{0%,18%{left:-38%;opacity:0}35%{opacity:1}68%,100%{left:130%;opacity:0}}
-@keyframes ambientGlass{0%,100%{transform:translateX(-70%);opacity:.2}50%{transform:translateX(65%);opacity:.65}}
 @media(hover:hover){
   .chip,.round-btn,.send,.image-attach,.voice-mode,.act,.chat-item,.new-chat,.landing-primary,.landing-secondary{
     transition:transform .24s cubic-bezier(.2,.8,.2,1),border-color .24s,box-shadow .24s,background .24s,color .24s;
@@ -517,3 +514,13 @@ body{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+/* Performance trim: static glass without decorative continuous motion */
+.topbar,.main,.sidebar,.composer,.landing-auth,.account-panel,.hiwar-onboarding{
+  -webkit-backdrop-filter:blur(9px) saturate(125%);
+  backdrop-filter:blur(9px) saturate(125%);
+}
+.topbar:after,.sidebar:after,.composer:after,.landing-mark:after{
+  animation:none!important;
+}
+.main:after{animation:none!important;transform:none!important}
