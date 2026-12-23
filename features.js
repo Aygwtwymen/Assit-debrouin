@@ -78,27 +78,6 @@
     throw new Error("unsupported");
   }
 
-  /* ---------- multiple images (compare / OCR) ---------- */
-  var pendingImages = [];
-  function compressImage(file) {
-    return new Promise(function (res, rej) {
-      var r = new FileReader();
-      r.onload = function () {
-        var img = new Image();
-        img.onload = function () {
-          var scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-          var c = document.createElement("canvas");
-          c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          var url = c.toDataURL("image/jpeg", 0.82);
-          res({ mimeType: "image/jpeg", data: url.split(",")[1] || "" });
-        };
-        img.onerror = rej; img.src = String(r.result);
-      };
-      r.onerror = rej; r.readAsDataURL(file);
-    });
-  }
-
   /* ---------- usage / feedback / failures (local) ---------- */
   function logUsage(entry) {
     var log = lsGet("hiwar.usage", []); log.push(entry); lsSet("hiwar.usage", log.slice(-500));
@@ -123,7 +102,6 @@
         { status: 429, headers: { "Content-Type": "application/json" } });
     }
     var lastUser = messages.filter(function (m) { return m.role === "user"; }).pop();
-    if (pendingImages.length && lastUser) { lastUser.images = pendingImages.slice(0, 4); pendingImages = []; updateAttachLabel(); }
     var payload = Array.isArray(body) ? { messages: messages } : body;
     payload.mode = mode;
     var ctx = retrieve(lastUser ? lastUser.content : "");
@@ -168,9 +146,6 @@
     b.type = "button"; b.className = "round-btn feat-btn"; b.textContent = label; b.title = title || label;
     b.addEventListener("click", fn); return b;
   }
-  var attachLabel;
-  function updateAttachLabel() { if (attachLabel) attachLabel.textContent = pendingImages.length ? "🖼×" + pendingImages.length : "🖼+"; }
-
   function modal(title, html) {
     var back = document.createElement("div"); back.className = "feat-modal-back";
     back.innerHTML = '<div class="feat-modal" role="dialog" aria-modal="true"><div class="feat-modal-head"><strong>' + esc(title) +
@@ -198,7 +173,7 @@
     sel.addEventListener("change", function () { mode = sel.value; localStorage.setItem("hiwar.mode", mode); toast("الوضع: " + sel.options[sel.selectedIndex].textContent); });
     top.insertBefore(sel, top.firstChild);
 
-    // file attach (PDF/Word/Excel/text) + multi-image
+    // file attach (PDF/Word/Excel/text)
     var fileInput = document.createElement("input");
     fileInput.type = "file"; fileInput.hidden = true;
     fileInput.accept = ".pdf,.docx,.xlsx,.xls,.txt,.md,.csv,.json";
@@ -219,24 +194,6 @@
       fileInput.value = "";
     });
     tools.insertBefore(docBtn, tools.firstChild);
-
-    var imgInput = document.createElement("input");
-    imgInput.type = "file"; imgInput.hidden = true; imgInput.multiple = true;
-    imgInput.accept = "image/png,image/jpeg,image/webp,image/gif";
-    document.body.appendChild(imgInput);
-    attachLabel = btn("🖼+", "صور متعددة للمقارنة/OCR", function () { imgInput.click(); });
-    imgInput.addEventListener("change", async function () {
-      var files = Array.prototype.slice.call(imgInput.files || []).slice(0, 4);
-      pendingImages = [];
-      for (var i = 0; i < files.length; i++) {
-        if (files[i].size > 4 * 1024 * 1024) { toast("صورة أكبر من 4MB تم تخطيها."); continue; }
-        try { pendingImages.push(await compressImage(files[i])); } catch (e) {}
-      }
-      updateAttachLabel();
-      if (pendingImages.length) toast(pendingImages.length + " صورة جاهزة. اكتب سؤالك (مقارنة/OCR) وأرسل.");
-      imgInput.value = "";
-    });
-    tools.insertBefore(attachLabel, tools.firstChild);
 
     // share / export / canvas / dashboard in sidebar foot
     var foot = document.querySelector(".history-foot");
@@ -335,7 +292,7 @@
     if (!localStorage.getItem("hiwar.onboarded")) {
       var steps = [
         ["مرحباً بك في حوار", "مساعد عربي يفهم الدارجة، يبحث بمصادر، ويتذكر تفضيلاتك في حسابك."],
-        ["ملفات وصور", "أرفق PDF أو Word أو Excel واسأل عنه، أو صوراً متعددة للمقارنة واستخراج النص العربي."],
+        ["الملفات والصور", "أرفق PDF أو Word أو Excel واسأل عنه، ويمكنك إرفاق صورة في المحادثة لتحليلها أو استخراج النص منها."],
         ["أوضاع ومساحة عمل", "اختر وضعاً (مدرّس، مبرمج، جزائري…)، وشارك أو صدّر محادثاتك، وحرّر في Canvas."]
       ];
       var i = 0;
