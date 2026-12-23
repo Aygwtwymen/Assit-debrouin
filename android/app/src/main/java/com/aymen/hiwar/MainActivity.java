@@ -107,21 +107,26 @@ public final class MainActivity extends Activity {
   private void syncCloudHistory(){
     if(token.isEmpty()||userId.isEmpty()||messages.isEmpty())return;
     if(conversationId.isEmpty())conversationId=newId();
-    try{
-      JSONObject chat=new JSONObject();chat.put("id",conversationId);chat.put("user_id",userId);chat.put("title",messages.get(0).optString("content","محادثة جديدة").replace("\\n"," ").substring(0,Math.min(70,messages.get(0).optString("content","محادثة جديدة").length())));chat.put("updated_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US).format(new Date()));
-      Request cr=supabase("/rest/v1/conversations?on_conflict=id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(chat.toString(),JSON)).build();
-      http.newCall(cr).enqueue(new Callback(){public void onFailure(Call call,IOException e){}public void onResponse(Call call,Response response)throws IOException{response.close();}});
-      for(JSONObject m:messages){
-        String id=m.optString("cloud_id","");if(id.isEmpty()){id=newId();m.put("cloud_id",id);}
-        JSONObject item=new JSONObject();item.put("id",id);item.put("conversation_id",conversationId);item.put("user_id",userId);item.put("role",m.optString("role","user"));item.put("content",m.optString("content",""));
-        Request mr=supabase("/rest/v1/messages?on_conflict=id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(item.toString(),JSON)).build();
-        http.newCall(mr).enqueue(new Callback(){public void onFailure(Call call,IOException e){}public void onResponse(Call call,Response response)throws IOException{response.close();}});
-      }
-      saveMessages();
-      JSONObject profile=new JSONObject();profile.put("user_id",userId);profile.put("display_name",email.contains("@")?email.substring(0,email.indexOf("@")):"");profile.put("assistant_name","حوار");
-      Request pr=supabase("/rest/v1/profiles?on_conflict=user_id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(profile.toString(),JSON)).build();
-      http.newCall(pr).enqueue(new Callback(){public void onFailure(Call call,IOException e){}public void onResponse(Call call,Response response)throws IOException{response.close();}});
-    }catch(Exception ignored){}
+    final String savedConversationId=conversationId;
+    new Thread(()->{
+      try{
+        JSONObject chat=new JSONObject();chat.put("id",savedConversationId);chat.put("user_id",userId);
+        String first=messages.get(0).optString("content","محادثة جديدة").replace("\\n"," ").trim();
+        chat.put("title",first.substring(0,Math.min(70,first.length())));chat.put("updated_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US).format(new Date()));
+        Request cr=supabase("/rest/v1/conversations?on_conflict=id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(chat.toString(),JSON)).build();
+        try(Response response=http.newCall(cr).execute()){if(!response.isSuccessful())throw new IOException("Conversation sync failed: "+response.code());}
+        for(JSONObject m:messages){
+          String id=m.optString("cloud_id","");if(id.isEmpty()){id=newId();m.put("cloud_id",id);}
+          JSONObject item=new JSONObject();item.put("id",id);item.put("conversation_id",savedConversationId);item.put("user_id",userId);item.put("role",m.optString("role","user"));item.put("content",m.optString("content",""));
+          Request mr=supabase("/rest/v1/messages?on_conflict=id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(item.toString(),JSON)).build();
+          try(Response response=http.newCall(mr).execute()){if(!response.isSuccessful())throw new IOException("Message sync failed: "+response.code());}
+        }
+        JSONObject profile=new JSONObject();profile.put("user_id",userId);profile.put("display_name",email.contains("@")?email.substring(0,email.indexOf("@")):"");profile.put("assistant_name","حوار");
+        Request pr=supabase("/rest/v1/profiles?on_conflict=user_id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(profile.toString(),JSON)).build();
+        try(Response response=http.newCall(pr).execute()){if(!response.isSuccessful())throw new IOException("Profile sync failed: "+response.code());}
+        runOnUiThread(this::saveMessages);
+      }catch(Exception e){android.util.Log.w("HiwarSync","Cloud sync failed",e);}
+    }).start();
   }
   private void showChat(){
     refreshSession();base();
