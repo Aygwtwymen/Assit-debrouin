@@ -154,6 +154,39 @@ public final class MainActivity extends Activity {
       }
     });
   }
+  private void showConversations(){
+    if(token.isEmpty()||userId.isEmpty()){Toast.makeText(this,"سجّل الدخول أولاً.",Toast.LENGTH_SHORT).show();return;}
+    Toast.makeText(this,"جارٍ تحميل المحادثات...",Toast.LENGTH_SHORT).show();
+    Request req=supabase("/rest/v1/conversations?select=id,title&user_id=eq."+Uri.encode(userId)+"&order=updated_at.desc&limit=100").get().build();
+    http.newCall(req).enqueue(new Callback(){
+      public void onFailure(Call c,IOException e){runOnUiThread(()->Toast.makeText(MainActivity.this,"تعذر تحميل المحادثات. تحقق من الاتصال.",Toast.LENGTH_LONG).show());}
+      public void onResponse(Call c,Response r)throws IOException{
+        String raw=r.body()==null?"[]":r.body().string();
+        if(!r.isSuccessful()){runOnUiThread(()->Toast.makeText(MainActivity.this,"تعذر تحميل المحادثات ("+r.code()+").",Toast.LENGTH_LONG).show());return;}
+        try{JSONArray rows=new JSONArray(raw);ArrayList<String> ids=new ArrayList<>(),titles=new ArrayList<>();
+          for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i);ids.add(x.optString("id",""));String t=x.optString("title","محادثة");titles.add(t.isEmpty()?"محادثة":t);}
+          runOnUiThread(()->{if(ids.isEmpty()){new AlertDialog.Builder(MainActivity.this).setMessage("لا توجد محادثات محفوظة بعد.").setPositiveButton("حسناً",null).show();return;}
+            new AlertDialog.Builder(MainActivity.this).setTitle("محادثاتك").setItems(titles.toArray(new String[0]),(d,w)->openCloudConversation(ids.get(w))).setNegativeButton("إغلاق",null).show();});
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(MainActivity.this,"تعذر قراءة قائمة المحادثات.",Toast.LENGTH_LONG).show());}
+      }
+    });
+  }
+  private void openCloudConversation(String id){
+    if(id==null||id.isEmpty())return;
+    Request req=supabase("/rest/v1/messages?select=id,role,content&conversation_id=eq."+Uri.encode(id)+"&user_id=eq."+Uri.encode(userId)+"&order=created_at.asc&limit=300").get().build();
+    http.newCall(req).enqueue(new Callback(){
+      public void onFailure(Call c,IOException e){runOnUiThread(()->Toast.makeText(MainActivity.this,"تعذر فتح المحادثة.",Toast.LENGTH_LONG).show());}
+      public void onResponse(Call c,Response r)throws IOException{
+        String raw=r.body()==null?"[]":r.body().string();
+        if(!r.isSuccessful()){runOnUiThread(()->Toast.makeText(MainActivity.this,"فشل تحميل الرسائل ("+r.code()+").",Toast.LENGTH_LONG).show());return;}
+        try{JSONArray rows=new JSONArray(raw);ArrayList<JSONObject> loaded=new ArrayList<>();
+          for(int i=0;i<rows.length();i++){JSONObject x=rows.getJSONObject(i),m=new JSONObject();m.put("role",x.optString("role","assistant"));m.put("content",x.optString("content",""));m.put("cloud_id",x.optString("id",""));loaded.add(m);}
+          runOnUiThread(()->{messages.clear();messages.addAll(loaded);conversationId=id;saveMessages();showChat();});
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(MainActivity.this,"تعذر قراءة رسائل المحادثة.",Toast.LENGTH_LONG).show());}
+      }
+    });
+  }
+
   private void showChat(){
     refreshSession();base();
     topbar=row();topbar.setPadding(dp(4),0,dp(4),0);
@@ -177,7 +210,7 @@ public final class MainActivity extends Activity {
     String[] suggestions={"ساعدني في تنظيم أفكاري","اشرح لي موضوعاً بطريقة بسيطة","أريد البحث عن فكرة جديدة"};for(String s:suggestions){TextView chip=center(s,13,WHITE,false);chip.setPadding(dp(14),dp(8),dp(14),dp(8));chip.setBackground(bg(PANEL2,16,Color.rgb(43,52,49)));LinearLayout.LayoutParams p=lp(-1,48);p.setMargins(dp(8),dp(5),dp(8),dp(5));feed.addView(chip,p);chip.setOnClickListener(v->{composer.setText(s);composer.setSelection(s.length());});}}
   private String modeName(){for(String[] m:MODES)if(m[0].equals(mode))return m[1];return "عام";}
   private void chooseMode(){String[] names=new String[MODES.length];for(int i=0;i<MODES.length;i++)names[i]=MODES[i][1];new AlertDialog.Builder(this).setTitle("اختر وضع حوار").setItems(names,(d,w)->{mode=MODES[w][0];prefs.edit().putString("mode",mode).apply();modeLabel.setText(modeName());}).show();}
-  private void showMenu(View anchor){PopupMenu p=new PopupMenu(this,anchor);p.getMenu().add("محادثة جديدة");p.getMenu().add("مسح المحادثة الحالية");p.getMenu().add("تغيير الوضع");p.getMenu().add("تسجيل الخروج");p.setOnMenuItemClickListener(item->{String s=item.getTitle().toString();if(s.equals("محادثة جديدة")){messages.clear();conversationId="";saveMessages();showChat();}else if(s.equals("مسح المحادثة الحالية")){messages.clear();conversationId="";saveMessages();showChat();}else if(s.equals("تغيير الوضع"))chooseMode();else if(s.equals("تسجيل الخروج")){prefs.edit().clear().apply();token="";refreshToken="";email="";userId="";conversationId="";messages.clear();showAuth();}return true;});p.show();}
+  private void showMenu(View anchor){PopupMenu p=new PopupMenu(this,anchor);p.getMenu().add("محادثاتي");p.getMenu().add("محادثة جديدة");p.getMenu().add("مسح المحادثة الحالية");p.getMenu().add("تغيير الوضع");p.getMenu().add("تسجيل الخروج");p.setOnMenuItemClickListener(item->{String s=item.getTitle().toString();if(s.equals("محادثاتي"))showConversations();else if(s.equals("محادثة جديدة")){messages.clear();conversationId="";saveMessages();showChat();}else if(s.equals("مسح المحادثة الحالية")){messages.clear();conversationId="";saveMessages();showChat();}else if(s.equals("تغيير الوضع"))chooseMode();else if(s.equals("تسجيل الخروج")){prefs.edit().clear().apply();token="";refreshToken="";email="";userId="";conversationId="";messages.clear();showAuth();}return true;});p.show();}
   private void pickImage(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_IMAGE);}
   @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==PICK_IMAGE&&result==RESULT_OK&&data!=null&&data.getData()!=null){try{Uri uri=data.getData();getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);byte[] bytes;try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))>0){out.write(b,0,n);if(out.size()>4*1024*1024)throw new IOException("الصورة كبيرة جداً");}bytes=out.toByteArray();}String mime=getContentResolver().getType(uri);if(mime==null)mime="image/jpeg";pendingImage=new JSONObject();pendingImage.put("mimeType",mime);pendingImage.put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));attachmentLabel.setText("تم إرفاق صورة ✓");attachmentLabel.setVisibility(View.VISIBLE);}catch(Exception e){Toast.makeText(this,"تعذر إرفاق الصورة أو أن حجمها كبير.",Toast.LENGTH_LONG).show();}}}
   private void sendMessage(){
