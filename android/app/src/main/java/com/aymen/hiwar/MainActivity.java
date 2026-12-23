@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
   private EditText emailField,passwordField,composer;
   private TextView authStatus,modeLabel,attachmentLabel;
   private Button authButton,sendButton;
-  private boolean signup=false,busy=false;
+  private boolean signup=false,busy=false,cloudLoading=false;
   private JSONObject pendingImage=null;
   private static final int PICK_IMAGE=7001;
   private final String[][] MODES={{"general","عام"},{"teacher","مدرّس"},{"writer","كاتب"},{"programmer","مبرمج"},{"translator","مترجم"},{"study","مساعد دراسة"},{"algerian","جزائري 🇩🇿"},{"ocr","قراءة الصور"}};
@@ -128,6 +128,32 @@ public final class MainActivity extends Activity {
       }catch(Exception e){android.util.Log.w("HiwarSync","Cloud sync failed",e);}
     }).start();
   }
+  private void loadCloudHistory(){
+    if(cloudLoading||token.isEmpty()||userId.isEmpty()||!messages.isEmpty())return;
+    cloudLoading=true;
+    Request req=supabase("/rest/v1/conversations?select=id&user_id=eq."+Uri.encode(userId)+"&order=updated_at.desc&limit=1").get().build();
+    http.newCall(req).enqueue(new Callback(){
+      public void onFailure(Call call,IOException e){cloudLoading=false;android.util.Log.w("HiwarSync","Could not load cloud chats",e);}
+      public void onResponse(Call call,Response response)throws IOException{
+        String raw=response.body()==null?"[]":response.body().string();if(!response.isSuccessful()){cloudLoading=false;android.util.Log.w("HiwarSync","Cloud chat fetch: "+response.code());return;}
+        try{
+          JSONArray chats=new JSONArray(raw);if(chats.length()==0){cloudLoading=false;return;}
+          String cid=chats.getJSONObject(0).optString("id","");if(cid.isEmpty()){cloudLoading=false;return;}
+          Request mr=supabase("/rest/v1/messages?select=id,role,content&conversation_id=eq."+Uri.encode(cid)+"&user_id=eq."+Uri.encode(userId)+"&order=created_at.asc&limit=300").get().build();
+          try(Response messagesResponse=http.newCall(mr).execute()){
+            String messageRaw=messagesResponse.body()==null?"[]":messagesResponse.body().string();
+            if(!messagesResponse.isSuccessful())throw new IOException("Cloud messages: "+messagesResponse.code());
+            JSONArray rows=new JSONArray(messageRaw);ArrayList<JSONObject> loaded=new ArrayList<>();
+            for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);JSONObject m=new JSONObject();m.put("role",row.optString("role","assistant"));m.put("content",row.optString("content",""));m.put("cloud_id",row.optString("id",""));loaded.add(m);}
+            runOnUiThread(()->{
+              if(messages.isEmpty()&&!loaded.isEmpty()){messages.clear();messages.addAll(loaded);conversationId=cid;saveMessages();feed.removeAllViews();for(JSONObject m:messages)addBubble(m.optString("content"),"user".equals(m.optString("role")));scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
+              cloudLoading=false;
+            });
+          }
+        }catch(Exception e){cloudLoading=false;android.util.Log.w("HiwarSync","Cloud history parse failed",e);}
+      }
+    });
+  }
   private void showChat(){
     refreshSession();base();
     topbar=row();topbar.setPadding(dp(4),0,dp(4),0);
@@ -145,6 +171,7 @@ public final class MainActivity extends Activity {
     sendButton=btn("إرسال  ↑",true);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(46),1);sp.leftMargin=dp(5);actions.addView(sendButton,sp);sendButton.setOnClickListener(v->sendMessage());dock.addView(actions,lp(-1,48));
     root.addView(dock,lp(-1,-2));root.addView(center("قد يخطئ حوار. تحقّق من المعلومات المهمة.",10,MUTED,false),lp(-1,26));
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    if(messages.isEmpty())loadCloudHistory();
   }
   private void welcome(){space(feed,35);feed.addView(center("مرحباً بك في حوار",27,WHITE,true),lp(-1,68));feed.addView(center("مساحة للتفكير والتعلّم والإبداع",14,MUTED,false),lp(-1,38));space(feed,30);
     String[] suggestions={"ساعدني في تنظيم أفكاري","اشرح لي موضوعاً بطريقة بسيطة","أريد البحث عن فكرة جديدة"};for(String s:suggestions){TextView chip=center(s,13,WHITE,false);chip.setPadding(dp(14),dp(8),dp(14),dp(8));chip.setBackground(bg(PANEL2,16,Color.rgb(43,52,49)));LinearLayout.LayoutParams p=lp(-1,48);p.setMargins(dp(8),dp(5),dp(8),dp(5));feed.addView(chip,p);chip.setOnClickListener(v->{composer.setText(s);composer.setSelection(s.length());});}}
