@@ -26,9 +26,23 @@ function weatherCodeArabic(code) {
   return "حالة جوية متغيرة";
 }
 
-function shouldUseWebSearch() {
-  // Online search is disabled to reduce external provider usage and quota consumption.
-  return false;
+function shouldUseWebSearch(messages) {
+  const latestUser = [...messages]
+    .reverse()
+    .find(m => m && m.role === "user" && typeof m.content === "string" && m.content.trim());
+  if (!latestUser) return false;
+
+  const text = latestUser.content.trim();
+  const explicitSearch = /(?:ابحث|ابحثي|ابحث لي|ابحثلي|بحث(?:اً|ا)? عن|على الإنترنت|على الانترنت|في الإنترنت|مصادر موثوقة|آخر الأخبار|اخر الاخبار|آخر المستجدات|سعر اليوم|نتيجة المباراة|سعر الصرف|search the web|search online|look up|latest news|current price|exchange rate|match result)/i;
+  if (explicitSearch.test(text)) return true;
+
+  // Automatically search when the answer is likely to depend on changing facts.
+  const changingFacts = /(?:سعر .{0,30}(?:اليوم|الآن|حاليا)|أسعار اليوم|هل .{0,20}متوفر الآن|موعد .{0,30}(?:القادم|المقبل)|نتائج .{0,20}(?:اليوم|المباراة)|من فاز|release date|stock price today|weather forecast)/i;
+  if (changingFacts.test(text)) return true;
+
+  // Search factual questions about ongoing/recent public developments, not stable explanations.
+  const recentContext = /(?:ما الذي حدث|ماذا حدث|ما الجديد|هل صدر|هل تم إطلاق|من فاز|من أعلن|الموسم الحالي|البطولة الحالية)/i;
+  return recentContext.test(text);
 }
 
 function isWeatherQuestion(text) {
