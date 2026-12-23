@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
   private static final String CHAT="https://aymenchatbot.vercel.app/api/chat";
   private static final MediaType JSON=MediaType.parse("application/json; charset=utf-8");
   private final OkHttpClient http=new OkHttpClient.Builder().callTimeout(100,TimeUnit.SECONDS).build();
-  private final int BG=Color.rgb(5,7,8), PANEL=Color.rgb(17,21,22), PANEL2=Color.rgb(25,30,31), MINT=Color.rgb(173,226,205), MUTED=Color.rgb(151,161,158), WHITE=Color.rgb(242,245,243);
+  private final int BG=Color.rgb(3,7,4), PANEL=Color.rgb(14,12,10), PANEL2=Color.rgb(29,16,12), MINT=Color.rgb(236,122,80), MUTED=Color.rgb(158,151,139), WHITE=Color.rgb(242,244,217);
   private SharedPreferences prefs;
   private String token="",refreshToken="",email="",mode="general",profileName="",userId="",conversationId="";
   private ArrayList<JSONObject> messages=new ArrayList<>();
@@ -54,8 +54,8 @@ public final class MainActivity extends Activity {
   private LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
   private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(true);return t;}
   private TextView center(String s,int size,int color,boolean bold){TextView t=label(s,size,color,bold);t.setGravity(Gravity.CENTER);return t;}
-  private Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(8,19,14):WHITE);b.setBackground(bg(primary?MINT:PANEL2,17,primary?0:Color.rgb(54,63,61)));return b;}
-  private EditText edit(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setSingleLine(true);e.setInputType(type);e.setTextSize(15);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setPadding(dp(16),dp(12),dp(16),dp(12));e.setBackground(bg(PANEL2,15,Color.rgb(49,58,56)));return e;}
+  private Button btn(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(primary?Color.rgb(35,12,5):WHITE);b.setBackground(bg(primary?MINT:PANEL2,17,primary?0:Color.rgb(54,63,61)));return b;}
+  private EditText edit(String hint,int type){EditText e=new EditText(this);e.setHint(hint);e.setSingleLine(true);e.setInputType(type);e.setTextSize(15);e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setPadding(dp(16),dp(12),dp(16),dp(12));e.setBackground(bg(PANEL2,15,Color.rgb(92,48,34)));return e;}
   private void base(){root=col();root.setBackgroundColor(BG);root.setPadding(dp(16),dp(8),dp(16),dp(10));setContentView(root);}
   private void space(LinearLayout l,int h){l.addView(new View(this),lp(1,h));}
   private void hideKeyboard(){try{((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(root.getWindowToken(),0);}catch(Exception ignored){}}
@@ -64,14 +64,14 @@ public final class MainActivity extends Activity {
     base();root.setGravity(Gravity.CENTER_HORIZONTAL);space(root,38);
     TextView brand=center("H I W A R",25,WHITE,true);root.addView(brand,lp(-1,62));
     root.addView(center("مساحة للحوار والتفكير والإبداع",14,MINT,false),lp(-1,35));space(root,38);
-    LinearLayout card=col();card.setPadding(dp(20),dp(22),dp(20),dp(20));card.setBackground(bg(PANEL,25,Color.rgb(40,49,47)));
+    LinearLayout card=col();card.setPadding(dp(20),dp(22),dp(20),dp(20));card.setBackground(bg(PANEL,25,Color.rgb(87,43,30)));
     card.addView(label(signup?"إنشاء حساب":"مرحباً بعودتك",25,WHITE,true),lp(-1,48));
     card.addView(label("سجّل الدخول لمتابعة محادثاتك مع حوار",13,MUTED,false),lp(-1,34));
     emailField=edit("البريد الإلكتروني",33);emailField.setText(email);LinearLayout.LayoutParams ep=lp(-1,54);ep.topMargin=dp(18);card.addView(emailField,ep);
     passwordField=edit("كلمة المرور",129);LinearLayout.LayoutParams pp=lp(-1,54);pp.topMargin=dp(12);card.addView(passwordField,pp);
     authButton=btn(signup?"إنشاء الحساب":"تسجيل الدخول",true);LinearLayout.LayoutParams ap=lp(-1,52);ap.topMargin=dp(18);card.addView(authButton,ap);authButton.setOnClickListener(v->authenticate());
     TextView switcher=center(signup?"لديك حساب؟ تسجيل الدخول":"مستخدم جديد؟ أنشئ حساباً",14,MINT,true);card.addView(switcher,lp(-1,54));switcher.setOnClickListener(v->{signup=!signup;showAuth();});
-    authStatus=center("",12,Color.rgb(255,145,145),false);card.addView(authStatus,lp(-1,55));root.addView(card,lp(-1,-2));
+    authStatus=center("",12,Color.rgb(255,132,105),false);card.addView(authStatus,lp(-1,55));root.addView(card,lp(-1,-2));
     space(root,24);root.addView(center("حوار · HIWAR",11,MUTED,false),lp(-1,30));
   }
   private void authenticate(){
@@ -159,12 +159,12 @@ public final class MainActivity extends Activity {
     topbar=row();topbar.setPadding(dp(4),0,dp(4),0);
     TextView menu=center("☰",23,WHITE,false);topbar.addView(menu,lp(45,52));menu.setOnClickListener(v->showMenu(menu));
     TextView brand=label("H I W A R",19,WHITE,true);brand.setGravity(Gravity.CENTER);topbar.addView(brand,new LinearLayout.LayoutParams(0,dp(52),1));
-    modeLabel=center(modeName(),12,MINT,true);modeLabel.setPadding(dp(12),0,dp(12),0);modeLabel.setBackground(bg(PANEL2,20,Color.rgb(47,58,54)));topbar.addView(modeLabel,lp(-2,38));modeLabel.setOnClickListener(v->chooseMode());
-    root.addView(topbar,lp(-1,56));View divider=new View(this);divider.setBackgroundColor(Color.rgb(38,46,44));root.addView(divider,lp(-1,1));
+    modeLabel=center(modeName(),12,MINT,true);modeLabel.setPadding(dp(12),0,dp(12),0);modeLabel.setBackground(bg(PANEL2,20,Color.rgb(112,57,39)));topbar.addView(modeLabel,lp(-2,38));modeLabel.setOnClickListener(v->chooseMode());
+    root.addView(topbar,lp(-1,56));View divider=new View(this);divider.setBackgroundColor(Color.rgb(61,35,27));root.addView(divider,lp(-1,1));
     feed=col();feed.setPadding(dp(2),dp(14),dp(2),dp(16));scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.addView(feed);
     root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     if(messages.isEmpty())welcome();else for(JSONObject m:messages)addBubble(m.optString("content"),"user".equals(m.optString("role")));
-    dock=col();dock.setPadding(dp(10),dp(9),dp(10),dp(9));dock.setBackground(bg(PANEL,24,Color.rgb(44,54,51)));
+    dock=col();dock.setPadding(dp(10),dp(9),dp(10),dp(9));dock.setBackground(bg(PANEL,24,Color.rgb(77,40,29)));
     attachmentLabel=label("",11,MINT,false);attachmentLabel.setVisibility(View.GONE);dock.addView(attachmentLabel,lp(-1,24));
     composer=new EditText(this);composer.setHint("اكتب رسالتك إلى حوار...");composer.setTextColor(WHITE);composer.setHintTextColor(MUTED);composer.setTextSize(15);composer.setGravity(Gravity.RIGHT|Gravity.TOP);composer.setMinLines(1);composer.setMaxLines(5);composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);dock.addView(composer,lp(-1,-2));
     LinearLayout actions=row();TextView attach=center("＋",26,MINT,true);actions.addView(attach,lp(48,46));attach.setOnClickListener(v->pickImage());
@@ -191,9 +191,9 @@ public final class MainActivity extends Activity {
     Request req=new Request.Builder().url(CHAT).post(RequestBody.create(body.toString(),JSON)).build();
     http.newCall(req).enqueue(new Callback(){
       public void onFailure(Call c,IOException e){runOnUiThread(()->finish(loading,"تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً."));}
-      public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();runOnUiThread(()->{try{JSONObject data=new JSONObject(raw);String answer;if(data.optJSONArray("choices")!=null)answer=data.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content");else if(data.optJSONObject("error")!=null)answer=data.getJSONObject("error").optString("message","تعذر إكمال الطلب.");else answer="تعذر الحصول على رد من الخادم.";if(!r.isSuccessful())answer="تعذّر الطلب ("+r.code()+"): "+answer;else{JSONObject a=new JSONObject();a.put("role","assistant");a.put("content",answer);messages.add(a);saveMessages();}if(r.isSuccessful())syncCloudHistory();finish(loading,answer);}catch(Exception e){finish(loading,"تعذر قراءة استجابة الخادم. حاول مجدداً.");}});}
+      public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();runOnUiThread(()->{try{JSONObject data=new JSONObject(raw);String answer;if(data.optJSONArray("choices")!=null&&data.getJSONArray("choices").length()>0){JSONObject choice=data.getJSONArray("choices").getJSONObject(0);JSONObject msg=choice.optJSONObject("message");answer=msg==null?"تعذر قراءة رد حوار.":msg.optString("content","تعذر قراءة رد حوار.");}else if(data.optJSONObject("error")!=null){JSONObject err=data.getJSONObject("error");answer=err.optString("message",err.optString("detail","تعذر إكمال الطلب."));}else if(data.optString("error").length()>0){answer=data.optString("error");}else{answer=data.optString("message","تعذر الحصول على رد من الخادم.");}if(!r.isSuccessful())answer="تعذّر الطلب ("+r.code()+"): "+answer;else{JSONObject a=new JSONObject();a.put("role","assistant");a.put("content",answer);messages.add(a);saveMessages();}if(r.isSuccessful())syncCloudHistory();finish(loading,answer);}catch(Exception e){finish(loading,"تعذر قراءة استجابة الخادم. حاول مجدداً.");}});}
     });
   }
   private void finish(TextView loading,String answer){if(loading.getParent()==feed)feed.removeView(loading);addBubble(answer,false);busy=false;if(composer!=null)composer.setEnabled(true);if(sendButton!=null)sendButton.setEnabled(true);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
-  private void addBubble(String value,boolean user){TextView b=label(value,15,user?Color.rgb(8,19,14):WHITE,false);b.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(13),dp(15),dp(13));b.setBackground(bg(user?MINT:PANEL2,19,user?0:Color.rgb(43,52,50)));b.setTextIsSelectable(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?(int)(getResources().getDisplayMetrics().widthPixels*.79f):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(dp(2),dp(7),dp(2),dp(7));feed.addView(b,p);}
+  private void addBubble(String value,boolean user){TextView b=label(value,15,user?Color.rgb(35,12,5):WHITE,false);b.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);b.setPadding(dp(15),dp(13),dp(15),dp(13));b.setBackground(bg(user?MINT:PANEL2,19,user?0:Color.rgb(86,47,34)));b.setTextIsSelectable(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(user?(int)(getResources().getDisplayMetrics().widthPixels*.79f):-1,-2);p.gravity=user?Gravity.RIGHT:Gravity.LEFT;p.setMargins(dp(2),dp(7),dp(2),dp(7));feed.addView(b,p);}
 }
