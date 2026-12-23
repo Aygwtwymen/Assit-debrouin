@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
   private final OkHttpClient http=new OkHttpClient.Builder().callTimeout(100,TimeUnit.SECONDS).build();
   private final int BG=Color.rgb(5,7,8), PANEL=Color.rgb(17,21,22), PANEL2=Color.rgb(25,30,31), MINT=Color.rgb(173,226,205), MUTED=Color.rgb(151,161,158), WHITE=Color.rgb(242,245,243);
   private SharedPreferences prefs;
-  private String token="",refreshToken="",email="",mode="general",profileName="";
+  private String token="",refreshToken="",email="",mode="general",profileName="",userId="",conversationId="";
   private ArrayList<JSONObject> messages=new ArrayList<>();
   private LinearLayout root,feed,topbar,dock;
   private ScrollView scroll;
@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
     getWindow().getDecorView().setSystemUiVisibility(0);
     prefs=getSharedPreferences("hiwar_native",MODE_PRIVATE);
     token=prefs.getString("token","");refreshToken=prefs.getString("refresh","");email=prefs.getString("email","");
-    mode=prefs.getString("mode","general");profileName=prefs.getString("profile","");
+    mode=prefs.getString("mode","general");profileName=prefs.getString("profile","");userId=prefs.getString("user_id","");conversationId=prefs.getString("conversation_id","");
     loadMessages();
     if(token.isEmpty()){showAuth();}else{showChat();}
   }
@@ -86,8 +86,9 @@ public final class MainActivity extends Activity {
       public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();runOnUiThread(()->{try{
         JSONObject data=new JSONObject(raw);if(!r.isSuccessful()){String msg=data.optString("msg",data.optString("message",data.optString("error_description","تعذر تسجيل الدخول.")));authFail(msg);return;}
         String at=data.optString("access_token","");if(at.isEmpty()){authFail("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.");return;}
-        token=at;refreshToken=data.optString("refresh_token","");email=mail;profileName=data.optJSONObject("user")!=null?data.getJSONObject("user").optString("user_metadata",""):"";
-        prefs.edit().putString("token",token).putString("refresh",refreshToken).putString("email",email).apply();showChat();
+        token=at;refreshToken=data.optString("refresh_token","");email=mail;
+        JSONObject authUser=data.optJSONObject("user");userId=authUser!=null?authUser.optString("id",""):"";
+        prefs.edit().putString("token",token).putString("refresh",refreshToken).putString("email",email).putString("user_id",userId).apply();showChat();
       }catch(Exception e){authFail("تعذر قراءة استجابة تسجيل الدخول.");}});}
     });
   }
@@ -96,11 +97,32 @@ public final class MainActivity extends Activity {
     if(refreshToken.isEmpty())return;
     JSONObject body=new JSONObject();try{body.put("refresh_token",refreshToken);}catch(Exception ignored){}
     Request req=new Request.Builder().url(SB+"/auth/v1/token?grant_type=refresh_token").addHeader("apikey",SB_KEY).post(RequestBody.create(body.toString(),JSON)).build();
-    http.newCall(req).enqueue(new Callback(){public void onFailure(Call c,IOException e){}public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();if(!r.isSuccessful())return;try{JSONObject d=new JSONObject(raw);String a=d.optString("access_token","");if(!a.isEmpty()){token=a;refreshToken=d.optString("refresh_token",refreshToken);prefs.edit().putString("token",token).putString("refresh",refreshToken).apply();}}catch(Exception ignored){}}});
+    http.newCall(req).enqueue(new Callback(){public void onFailure(Call c,IOException e){}public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();if(!r.isSuccessful())return;try{JSONObject d=new JSONObject(raw);String a=d.optString("access_token","");if(!a.isEmpty()){token=a;refreshToken=d.optString("refresh_token",refreshToken);JSONObject u=d.optJSONObject("user");if(u!=null)userId=u.optString("id",userId);prefs.edit().putString("token",token).putString("refresh",refreshToken).putString("user_id",userId).apply();}}catch(Exception ignored){}}});
   }
 
   private void loadMessages(){try{JSONArray a=new JSONArray(prefs.getString("messages","[]"));for(int i=0;i<a.length();i++)messages.add(a.getJSONObject(i));}catch(Exception ignored){messages.clear();}}
-  private void saveMessages(){JSONArray a=new JSONArray();for(JSONObject m:messages)a.put(m);prefs.edit().putString("messages",a.toString()).apply();}
+  private void saveMessages(){JSONArray a=new JSONArray();for(JSONObject m:messages)a.put(m);prefs.edit().putString("messages",a.toString()).putString("conversation_id",conversationId).apply();}
+  private String newId(){return UUID.randomUUID().toString();}
+  private Request.Builder supabase(String url){return new Request.Builder().url(SB+url).addHeader("apikey",SB_KEY).addHeader("Authorization","Bearer "+token).addHeader("Content-Type","application/json");}
+  private void syncCloudHistory(){
+    if(token.isEmpty()||userId.isEmpty()||messages.isEmpty())return;
+    if(conversationId.isEmpty())conversationId=newId();
+    try{
+      JSONObject chat=new JSONObject();chat.put("id",conversationId);chat.put("user_id",userId);chat.put("title",messages.get(0).optString("content","محادثة جديدة").replace("\\n"," ").substring(0,Math.min(70,messages.get(0).optString("content","محادثة جديدة").length())));chat.put("updated_at",new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",Locale.US).format(new Date()));
+      Request cr=supabase("/rest/v1/conversations?on_conflict=id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(chat.toString(),JSON)).build();
+      http.newCall(cr).enqueue(new Callback(){public void onFailure(Call call,IOException e){}public void onResponse(Call call,Response response)throws IOException{response.close();}});
+      for(JSONObject m:messages){
+        String id=m.optString("cloud_id","");if(id.isEmpty()){id=newId();m.put("cloud_id",id);}
+        JSONObject item=new JSONObject();item.put("id",id);item.put("conversation_id",conversationId);item.put("user_id",userId);item.put("role",m.optString("role","user"));item.put("content",m.optString("content",""));
+        Request mr=supabase("/rest/v1/messages?on_conflict=id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(item.toString(),JSON)).build();
+        http.newCall(mr).enqueue(new Callback(){public void onFailure(Call call,IOException e){}public void onResponse(Call call,Response response)throws IOException{response.close();}});
+      }
+      saveMessages();
+      JSONObject profile=new JSONObject();profile.put("user_id",userId);profile.put("display_name",email.contains("@")?email.substring(0,email.indexOf("@")):"");profile.put("assistant_name","حوار");
+      Request pr=supabase("/rest/v1/profiles?on_conflict=user_id").addHeader("Prefer","resolution=merge-duplicates,return=minimal").post(RequestBody.create(profile.toString(),JSON)).build();
+      http.newCall(pr).enqueue(new Callback(){public void onFailure(Call call,IOException e){}public void onResponse(Call call,Response response)throws IOException{response.close();}});
+    }catch(Exception ignored){}
+  }
   private void showChat(){
     refreshSession();base();
     topbar=row();topbar.setPadding(dp(4),0,dp(4),0);
@@ -123,7 +145,7 @@ public final class MainActivity extends Activity {
     String[] suggestions={"ساعدني في تنظيم أفكاري","اشرح لي موضوعاً بطريقة بسيطة","أريد البحث عن فكرة جديدة"};for(String s:suggestions){TextView chip=center(s,13,WHITE,false);chip.setPadding(dp(14),dp(8),dp(14),dp(8));chip.setBackground(bg(PANEL2,16,Color.rgb(43,52,49)));LinearLayout.LayoutParams p=lp(-1,48);p.setMargins(dp(8),dp(5),dp(8),dp(5));feed.addView(chip,p);chip.setOnClickListener(v->{composer.setText(s);composer.setSelection(s.length());});}}
   private String modeName(){for(String[] m:MODES)if(m[0].equals(mode))return m[1];return "عام";}
   private void chooseMode(){String[] names=new String[MODES.length];for(int i=0;i<MODES.length;i++)names[i]=MODES[i][1];new AlertDialog.Builder(this).setTitle("اختر وضع حوار").setItems(names,(d,w)->{mode=MODES[w][0];prefs.edit().putString("mode",mode).apply();modeLabel.setText(modeName());}).show();}
-  private void showMenu(View anchor){PopupMenu p=new PopupMenu(this,anchor);p.getMenu().add("محادثة جديدة");p.getMenu().add("مسح المحادثة الحالية");p.getMenu().add("تغيير الوضع");p.getMenu().add("تسجيل الخروج");p.setOnMenuItemClickListener(item->{String s=item.getTitle().toString();if(s.equals("محادثة جديدة")){messages.clear();saveMessages();showChat();}else if(s.equals("مسح المحادثة الحالية")){messages.clear();saveMessages();showChat();}else if(s.equals("تغيير الوضع"))chooseMode();else if(s.equals("تسجيل الخروج")){prefs.edit().clear().apply();token="";refreshToken="";email="";messages.clear();showAuth();}return true;});p.show();}
+  private void showMenu(View anchor){PopupMenu p=new PopupMenu(this,anchor);p.getMenu().add("محادثة جديدة");p.getMenu().add("مسح المحادثة الحالية");p.getMenu().add("تغيير الوضع");p.getMenu().add("تسجيل الخروج");p.setOnMenuItemClickListener(item->{String s=item.getTitle().toString();if(s.equals("محادثة جديدة")){messages.clear();conversationId="";saveMessages();showChat();}else if(s.equals("مسح المحادثة الحالية")){messages.clear();conversationId="";saveMessages();showChat();}else if(s.equals("تغيير الوضع"))chooseMode();else if(s.equals("تسجيل الخروج")){prefs.edit().clear().apply();token="";refreshToken="";email="";userId="";conversationId="";messages.clear();showAuth();}return true;});p.show();}
   private void pickImage(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_IMAGE);}
   @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==PICK_IMAGE&&result==RESULT_OK&&data!=null&&data.getData()!=null){try{Uri uri=data.getData();getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);byte[] bytes;try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))>0){out.write(b,0,n);if(out.size()>4*1024*1024)throw new IOException("الصورة كبيرة جداً");}bytes=out.toByteArray();}String mime=getContentResolver().getType(uri);if(mime==null)mime="image/jpeg";pendingImage=new JSONObject();pendingImage.put("mimeType",mime);pendingImage.put("data",Base64.encodeToString(bytes,Base64.NO_WRAP));attachmentLabel.setText("تم إرفاق صورة ✓");attachmentLabel.setVisibility(View.VISIBLE);}catch(Exception e){Toast.makeText(this,"تعذر إرفاق الصورة أو أن حجمها كبير.",Toast.LENGTH_LONG).show();}}}
   private void sendMessage(){
@@ -137,7 +159,7 @@ public final class MainActivity extends Activity {
     Request req=new Request.Builder().url(CHAT).post(RequestBody.create(body.toString(),JSON)).build();
     http.newCall(req).enqueue(new Callback(){
       public void onFailure(Call c,IOException e){runOnUiThread(()->finish(loading,"تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً."));}
-      public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();runOnUiThread(()->{try{JSONObject data=new JSONObject(raw);String answer;if(data.optJSONArray("choices")!=null)answer=data.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content");else if(data.optJSONObject("error")!=null)answer=data.getJSONObject("error").optString("message","تعذر إكمال الطلب.");else answer="تعذر الحصول على رد من الخادم.";if(!r.isSuccessful())answer="تعذّر الطلب ("+r.code()+"): "+answer;else{JSONObject a=new JSONObject();a.put("role","assistant");a.put("content",answer);messages.add(a);saveMessages();}finish(loading,answer);}catch(Exception e){finish(loading,"تعذر قراءة استجابة الخادم. حاول مجدداً.");}});}
+      public void onResponse(Call c,Response r)throws IOException{String raw=r.body()==null?"{}":r.body().string();runOnUiThread(()->{try{JSONObject data=new JSONObject(raw);String answer;if(data.optJSONArray("choices")!=null)answer=data.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content");else if(data.optJSONObject("error")!=null)answer=data.getJSONObject("error").optString("message","تعذر إكمال الطلب.");else answer="تعذر الحصول على رد من الخادم.";if(!r.isSuccessful())answer="تعذّر الطلب ("+r.code()+"): "+answer;else{JSONObject a=new JSONObject();a.put("role","assistant");a.put("content",answer);messages.add(a);saveMessages();}if(r.isSuccessful())syncCloudHistory();finish(loading,answer);}catch(Exception e){finish(loading,"تعذر قراءة استجابة الخادم. حاول مجدداً.");}});}
     });
   }
   private void finish(TextView loading,String answer){if(loading.getParent()==feed)feed.removeView(loading);addBubble(answer,false);busy=false;if(composer!=null)composer.setEnabled(true);if(sendButton!=null)sendButton.setEnabled(true);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
