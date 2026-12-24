@@ -42,9 +42,11 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 
 ## Project layout
 
-- `index.html`, `style.css`, `script.js` — chat interface
-- `features.js`, `features.css` — modes, files, share/export, canvas, local dashboard
-- `account.js` — Supabase auth, cloud sync, memory, guest mode
+- `index.html` — chat interface entry point
+- `assets/css/` — main and feature stylesheets
+- `assets/js/` — chat, account, and feature interactions
+- `api/` — Vercel serverless endpoints
+- `lib/` — shared backend modules
 - `api/chat.js` — Vercel handler (Groq, then Gemini)
 - `api/status.js` — provider readiness, no secrets
 - `lib/` — prompt, history, weather, search, quota, providers
