@@ -699,3 +699,97 @@ body{
   .dock { padding-top: 4px; }
   .fine { display: none; }
 }
+
+
+/* ---------- Mobile viewport and overflow hardening ---------- */
+@media (max-width: 800px) {
+  html, body {
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  .app-frame {
+    inline-size: 100%;
+    block-size: 100vh;
+    block-size: 100svh;
+    block-size: 100dvh;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding:
+      max(5px, env(safe-area-inset-top, 0px))
+      max(5px, env(safe-area-inset-right, 0px))
+      max(5px, env(safe-area-inset-bottom, 0px))
+      max(5px, env(safe-area-inset-left, 0px));
+    gap: 6px;
+  }
+  .topbar {
+    flex: 0 0 auto;
+    min-block-size: 44px;
+    block-size: auto;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .top-brand, .top-actions { min-inline-size: 0; }
+  .top-actions { flex-wrap: nowrap; }
+  .workspace, .main, .thread, .dock, .composer {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .workspace { flex: 1 1 0; min-block-size: 0; }
+  .main { flex: 1 1 0; min-block-size: 0; }
+  .thread { min-block-size: 0; overflow-x: clip; }
+  .stream, .msg, .msg .col, .msg .body {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .msg .body { overflow-wrap: anywhere; word-break: normal; }
+  .msg .body img, .message-image, .msg .body video {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+    object-fit: contain;
+  }
+  .table-wrap, .code pre { max-inline-size: 100%; overflow-x: auto; }
+  .dock { flex: 0 0 auto; }
+  .composer textarea { min-inline-size: 0; inline-size: 100%; }
+  .account-backdrop, .feat-modal-back {
+    padding:
+      max(10px, env(safe-area-inset-top, 0px))
+      max(10px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px))
+      max(10px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .account-panel, .feat-modal {
+    inline-size: min(100%, 520px);
+    max-block-size: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    min-inline-size: 0;
+  }
+}
+@media (max-width: 380px) {
+  .topbar { padding-inline: 6px; gap: 4px; }
+  .top-brand { gap: 5px; }
+  .top-brand span { font-size: .88rem; }
+  .top-actions { gap: 3px; }
+  .round-btn { min-inline-size: 29px; padding-inline: 4px; }
+  .lang-top { max-inline-size: 44px; font-size: .72rem; }
+  #accountBtn { max-inline-size: 48px; padding-inline: 5px; font-size: .72rem; }
+  .bar { padding-inline: 8px; gap: 7px; }
+  .assistant-status { min-inline-size: 0; }
+  .bar-title { max-inline-size: 30%; }
+  .composer { padding-inline: 8px; }
+  .composer-tools { gap: 5px; }
+}
+@media (max-width: 800px) and (orientation: landscape) {
+  .app-frame { gap: 4px; }
+  .topbar { min-block-size: 40px; }
+  .bar { flex-basis: 36px; }
+  .hero { padding-block: 6px; gap: 5px; }
+  .core-wrap { inline-size: 48px; block-size: 48px; }
+  .hero-sub, .eyebrow, .chips { margin-block: 2px; }
+  .dock { padding-block: 4px; }
+  .fine { display: none; }
+}
