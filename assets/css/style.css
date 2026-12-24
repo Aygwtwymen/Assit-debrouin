@@ -524,8 +524,24 @@ body{
 
 /* Mobile layout improvements for the web app */
 @media (max-width: 800px) {
+  /* The history panel is fixed-position on mobile, so it must not reserve
+     a second grid column. Use a single-column workspace for the chat. */
+  .workspace {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+  }
+  .main {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
   html, body { min-height: 100%; }
   .app-frame {
+    width: 100%;
+    min-width: 0;
     height: 100dvh;
     min-height: 0;
     padding-top: env(safe-area-inset-top, 0px);
@@ -541,9 +557,12 @@ body{
   .main::before { animation: none; }
 }
 @media (max-width: 460px) {
-  .topbar { gap: 6px; }
-  .top-actions { gap: 5px; }
-  .round-btn { min-width: 34px; padding-inline: 7px; }
+  .topbar { gap: 6px; padding-inline: 10px; }
+  .top-brand { min-width: 0; flex-shrink: 0; gap: 7px; }
+  .top-actions { gap: 4px; min-width: 0; }
+  .round-btn { min-width: 32px; padding-inline: 6px; }
+  .lang-top { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #accountBtn { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stream { overflow-wrap: anywhere; }
   .msg.assistant .body { min-width: 0; }
   .composer-tools { gap: 8px; }
