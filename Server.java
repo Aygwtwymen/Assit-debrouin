@@ -33,11 +33,11 @@ public class Server {
     static {
         FILES.put("/", new String[]{"index.html", "text/html; charset=utf-8"});
         FILES.put("/index.html", new String[]{"index.html", "text/html; charset=utf-8"});
-        FILES.put("/style.css", new String[]{"style.css", "text/css; charset=utf-8"});
-        FILES.put("/features.css", new String[]{"features.css", "text/css; charset=utf-8"});
-        FILES.put("/script.js", new String[]{"script.js", "application/javascript; charset=utf-8"});
-        FILES.put("/features.js", new String[]{"features.js", "application/javascript; charset=utf-8"});
-        FILES.put("/account.js", new String[]{"account.js", "application/javascript; charset=utf-8"});
+        FILES.put("/assets/css/style.css", new String[]{"assets/css/style.css", "text/css; charset=utf-8"});
+        FILES.put("/assets/css/features.css", new String[]{"assets/css/features.css", "text/css; charset=utf-8"});
+        FILES.put("/assets/js/script.js", new String[]{"assets/js/script.js", "application/javascript; charset=utf-8"});
+        FILES.put("/assets/js/features.js", new String[]{"assets/js/features.js", "application/javascript; charset=utf-8"});
+        FILES.put("/assets/js/account.js", new String[]{"assets/js/account.js", "application/javascript; charset=utf-8"});
     }
 
     static final String DEFAULT_PROMPT = String.join("\n",
