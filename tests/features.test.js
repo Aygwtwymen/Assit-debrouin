@@ -4,7 +4,7 @@ const fs = require("fs");
 const { execFileSync } = require("child_process");
 
 test("features UI present", () => {
-  const f = fs.readFileSync("features.js", "utf8");
+  const f = fs.readFileSync("assets/js/features.js", "utf8");
   for (const k of ["retrieve", "extractFile", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis"]) {
     assert.ok(f.includes(k), k);
   }
