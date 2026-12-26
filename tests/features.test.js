@@ -5,7 +5,7 @@ const { execFileSync } = require("child_process");
 
 test("features UI present", () => {
   const f = fs.readFileSync("assets/js/features.js", "utf8");
-  for (const k of ["retrieve", "extractFile", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis"]) {
+  for (const k of ["retrieve", "extractFile", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis", "research", "planner"]) {
     assert.ok(f.includes(k), k);
   }
 });
@@ -22,9 +22,10 @@ test("image generation endpoint stays removed", () => {
 test("index loads features", () => {
   const h = fs.readFileSync("index.html", "utf8");
   assert.ok(h.includes("features.js") && h.includes("features.css"));
+  assert.ok(h.includes("workspace.js") && h.includes("workspace.css"));
 });
 
-test("javascript syntax", () => {
-  const files = ["api/chat.js", "api/status.js", ...fs.readdirSync("lib").map(name => "lib/" + name)];
+test("project workspace is loaded", () => {\n  const w = fs.readFileSync("assets/js/workspace.js", "utf8");\n  assert.ok(w.includes("/api/projects") && w.includes("access_token"));\n});\n\ntest("javascript syntax", () => {
+  const files = ["api/chat.js", "api/projects.js", "api/status.js", "assets/js/workspace.js", ...fs.readdirSync("lib").map(name => "lib/" + name)];
   for (const file of files) execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
 });
