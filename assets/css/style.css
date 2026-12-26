@@ -793,3 +793,277 @@ body{
   .dock { padding-block: 4px; }
   .fine { display: none; }
 }
+
+
+/* =========================================================
+   HIWAR — Clean desktop-first web visual refresh
+   Inspired by the reference's visual language, not its phone layout.
+   Presentation only: existing structure, behavior and breakpoints stay.
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg: #080910;
+  --panel: #10111b;
+  --panel2: #151725;
+  --ink: #f3f2fb;
+  --muted: #9696aa;
+  --line: rgba(194, 184, 255, .12);
+  --line-hot: rgba(167, 139, 250, .38);
+  --accent: #b49aff;
+  --accent2: #668df5;
+  --accent-soft: rgba(167, 139, 250, .11);
+  --danger: #fb7185;
+  --sans: "Inter", "Tajawal", system-ui, sans-serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f5fa;
+  --panel: #ffffff;
+  --panel2: #f0eff8;
+  --ink: #202033;
+  --muted: #77778d;
+  --line: rgba(77, 70, 120, .13);
+  --line-hot: rgba(113, 91, 190, .35);
+  --accent: #7057c8;
+  --accent2: #416fce;
+  --accent-soft: rgba(112, 87, 200, .09);
+}
+body {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(105, 78, 190, .12), transparent 34%),
+    radial-gradient(ellipse at 88% 100%, rgba(55, 103, 190, .08), transparent 36%),
+    var(--bg);
+  transition: background-color .2s ease, color .2s ease;
+}
+.ambient { filter: blur(110px); opacity: .08; }
+.ambient-one { background: #8063df; }
+.ambient-two { background: #416fce; opacity: .07; }
+
+.app-frame { gap: 14px; }
+.topbar {
+  border-color: var(--line);
+  border-radius: 17px;
+  background: rgba(12, 13, 22, .88);
+  box-shadow: 0 8px 28px rgba(0,0,0,.12);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+:root[data-theme="light"] .topbar { background: rgba(255,255,255,.9); }
+.logo { filter: none; }
+.round-btn {
+  border-color: var(--line);
+  background: rgba(255,255,255,.035);
+  color: var(--muted);
+}
+:root[data-theme="light"] .round-btn { background: rgba(30,30,55,.035); }
+.round-btn:hover { color: var(--accent); border-color: var(--line-hot); }
+
+.workspace { gap: 14px; }
+.main {
+  border-color: var(--line);
+  border-radius: 22px;
+  background: rgba(11, 12, 20, .94);
+  box-shadow: 0 14px 42px rgba(0,0,0,.12);
+}
+:root[data-theme="light"] .main { background: rgba(255,255,255,.94); }
+.bar { border-bottom-color: var(--line); }
+.status-dot, .note-dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(167,139,250,.35);
+}
+.status-live {
+  color: var(--accent);
+  border-color: var(--line-hot);
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding-block: 34px 30px;
+  gap: 11px;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(620px, 78%);
+  height: 250px;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(112,83,194,.16), rgba(62,103,190,.055) 58%, transparent);
+  filter: blur(22px);
+  border-radius: 0 0 48% 48%;
+}
+.core-wrap { display: none; }
+.eyebrow { color: var(--accent); letter-spacing: .14em; }
+.hero h1 {
+  font-size: clamp(1.8rem, 3.1vw, 2.65rem);
+  font-weight: 600;
+  letter-spacing: -.045em;
+}
+.hero-sub { color: var(--muted); }
+.chips { max-width: 790px; gap: 10px; margin-top: 12px; }
+.chip {
+  border-color: var(--line);
+  border-radius: 14px;
+  background: rgba(255,255,255,.045);
+  color: var(--ink);
+  padding: 11px 15px;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+  animation: none;
+}
+:root[data-theme="light"] .chip { background: rgba(35,35,70,.035); color: var(--ink); }
+.chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-hot);
+  background: var(--accent-soft);
+}
+
+.stream { max-width: 980px; gap: 20px; }
+.msg.user .body {
+  background: rgba(119, 93, 194, .13);
+  border: 1px solid rgba(167,139,250,.18);
+  border-radius: 17px;
+}
+[dir="rtl"] .msg.user .body { border-radius: 17px 17px 5px 17px; }
+.msg.assistant .avatar {
+  border-color: var(--line);
+  border-radius: 9px;
+}
+.msg.assistant .body {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 2px;
+  box-shadow: none;
+  line-height: 1.9;
+}
+:root[data-theme="light"] .msg.assistant .body { background: transparent; }
+[dir="rtl"] .msg.assistant .body { border-radius: 0; }
+.actions { opacity: .72; }
+.act:hover { background: var(--accent-soft); color: var(--accent); }
+
+.dock { max-width: 900px; }
+.composer {
+  border: 1px solid rgba(167,139,250,.2);
+  border-radius: 19px;
+  background: #11121d;
+  padding: 12px 15px 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.16);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+:root[data-theme="light"] .composer { background: #fff; }
+.composer:focus-within {
+  border-color: var(--line-hot);
+  box-shadow: 0 0 0 3px rgba(167,139,250,.07), 0 10px 30px rgba(0,0,0,.1);
+  transform: none;
+}
+.composer-bottom { border-top-color: var(--line); }
+.composer-spark { color: var(--accent); }
+.send {
+  background: linear-gradient(135deg, #9a7bea, #527edc);
+  color: #fff;
+  box-shadow: 0 5px 18px rgba(104,91,205,.22);
+}
+.send:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 7px 20px rgba(104,91,205,.28); }
+.image-attach, .voice-mode {
+  border-color: var(--line);
+  color: var(--muted);
+  background: rgba(255,255,255,.035);
+}
+.image-attach:hover, .voice-mode:hover { color: var(--accent); border-color: var(--line-hot); }
+.fine { color: var(--muted); }
+
+.sidebar {
+  border-color: var(--line);
+  border-radius: 21px;
+  background: #0d0e18;
+  box-shadow: 0 12px 34px rgba(0,0,0,.1);
+}
+:root[data-theme="light"] .sidebar { background: #fff; }
+.history-head h2 { font-weight: 600; }
+.new-chat {
+  border-color: var(--line);
+  background: rgba(255,255,255,.045);
+  color: var(--ink);
+}
+:root[data-theme="light"] .new-chat { background: rgba(35,35,70,.035); }
+.new-chat:hover { border-color: var(--line-hot); color: var(--accent); }
+.chat-item {
+  border-color: transparent;
+  border-radius: 13px;
+  background: rgba(255,255,255,.035);
+}
+:root[data-theme="light"] .chat-item { background: rgba(35,35,70,.035); }
+.chat-item:hover, .chat-item.active {
+  background: var(--accent-soft);
+  border-color: var(--line-hot);
+  transform: none;
+}
+.chat-mark { border-color: var(--line); color: var(--accent); }
+.history-foot { border-top-color: var(--line); }
+
+/* Landing and account surfaces share the same quiet visual language. */
+.landing-screen {
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(113,86,199,.18), transparent 42%),
+    radial-gradient(ellipse at 82% 82%, rgba(58,104,190,.09), transparent 35%),
+    #080910;
+}
+.landing-screen::before, .landing-screen::after {
+  border-color: rgba(167,139,250,.12);
+  box-shadow: none;
+}
+.landing-mark {
+  border-color: rgba(167,139,250,.35);
+  background: linear-gradient(145deg, rgba(126,96,205,.28), rgba(45,59,112,.3));
+  box-shadow: 0 0 28px rgba(116,91,202,.16);
+}
+.landing-mark span { color: #c5b4ff; text-shadow: none; }
+.landing-mark:after { display: none; }
+.landing-eyebrow { color: var(--accent); }
+.landing-center h1 span { color: #b49aff; text-shadow: none; }
+.landing-primary {
+  border: 1px solid rgba(167,139,250,.34);
+  background: linear-gradient(135deg, #9274df, #527edc);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(91,91,190,.2);
+}
+.landing-secondary {
+  border-color: var(--line);
+  background: rgba(255,255,255,.045);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.landing-secondary:hover { border-color: var(--line-hot); background: var(--accent-soft); }
+.landing-auth, .account-panel, .hiwar-onboarding {
+  background: #11121d;
+  border-color: var(--line-hot);
+}
+:root[data-theme="light"] .landing-auth,
+:root[data-theme="light"] .account-panel,
+:root[data-theme="light"] .hiwar-onboarding { background: #fff; }
+.landing-email-form input, .account-form input, .memory-form textarea,
+.memory-form select, .hiwar-onboarding input {
+  background: var(--panel2);
+  border-color: var(--line);
+}
+.landing-email-form input:focus { border-color: var(--accent); }
+.landing-auth-switch button { color: var(--accent); }
+.account-primary, .hiwar-onboarding .account-primary {
+  background: var(--accent-soft);
+  border-color: var(--line-hot);
+  color: var(--accent);
+}
+
+/* Avoid expensive blur and perpetual effects on lower-powered devices. */
+@media (hover:hover) {
+  .chip, .round-btn, .send, .image-attach, .voice-mode, .act,
+  .chat-item, .new-chat, .landing-primary, .landing-secondary {
+    transition-duration: .18s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero, .msg, .chip { animation: none !important; }
+}
