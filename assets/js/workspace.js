@@ -16,7 +16,7 @@
     var payload = Object.assign({}, data || {}, { accessToken: token() });
     return fetch("/api/projects", {
       method: method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token() },
       body: method === "GET" ? undefined : JSON.stringify(payload),
       cache: "no-store"
     }).then(function (r) {
