@@ -41,6 +41,8 @@ test("prompt stays short and documents stay out of it", () => {
   assert.ok(prompt.includes("teacher"));
   assert.ok(prompt.length < 20000);
   assert.ok(prompt.includes("SALMA-INSPIRED CONVERSATIONAL PERSONALITY"));
+  assert.ok(prompt.includes("ADAPTIVE TASK SKILLS"));
+  assert.ok(prompt.includes("Re-evaluate the task on every new user turn"));
   assert.equal(prompt.includes("<script>"), false);
   assert.ok(prompt.includes("Hiwar was developed by Aymen"));
 });
