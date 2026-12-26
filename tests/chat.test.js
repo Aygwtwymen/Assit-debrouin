@@ -6,6 +6,7 @@ const { memoryHit, ANON_PER_MINUTE } = require("../lib/rateLimit");
 const { buildSystemPrompt } = require("../lib/prompt");
 const { boundHistory, toGroqMessages } = require("../lib/history");
 const { countFromContentRange } = require("../lib/quota");
+const { MODES, buildSystemPrompt: promptWithModes } = require("../lib/prompt");
 
 test("search only for explicit or changing facts", () => {
   assert.equal(chat.shouldUseWebSearch([{ role: "user", content: "اشرح سعر الفائدة" }]), false);
@@ -13,6 +14,14 @@ test("search only for explicit or changing facts", () => {
   assert.equal(chat.shouldUseWebSearch([{ role: "user", content: "شحال سعر الدولار اليوم" }]), true);
   assert.equal(chat.shouldUseWebSearch([{ role: "user", content: "لا تبحث، اشرح التضخّم" }]), false);
   assert.equal(chat.shouldUseWebSearch([{ role: "user", content: "ابحث في الملف عن الخاتمة" }]), false);
+});
+
+test("research and planning modes are available", () => {
+  assert.ok(MODES.research);
+  assert.ok(MODES.project);
+  assert.ok(MODES.planner);
+  assert.ok(promptWithModes({ mode: "research", search: true }).includes("primary sources"));
+  assert.ok(promptWithModes({ mode: "study", search: false }).includes("document excerpts"));
 });
 
 test("weather detection and places", () => {
