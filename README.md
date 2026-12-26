@@ -34,7 +34,7 @@ Its default model is `llama-3.3-70b-versatile` unless `GROQ_MODEL` is set (`rend
 - Profile names are sanitized. Memories and document excerpts are sent as untrusted data, not as system instructions.
 - The Java backend drops client `system` roles and does not return raw provider errors.
 
-Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the stricter message policy are active.
+Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the stricter message policy are active. To enable the new Projects workspace, also apply `supabase/project_workspace.sql` in the Supabase SQL editor. It creates an owner-only `projects` table with explicit authenticated grants and RLS; project memory is available only to signed-in users.
 
 ## Tests
 
@@ -51,7 +51,10 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 - `api/status.js` — provider readiness, no secrets
 - `lib/` — prompt, history, weather, search, quota, providers
 - `Server.java` — optional local/Render Groq backend
-- `supabase/schema.sql` — schema, indexes, owner-only RLS
+- `supabase/schema.sql` — core schema, indexes, owner-only RLS
+- `supabase/project_workspace.sql` — structured project memory schema and RLS
+- `api/projects.js` — authenticated project workspace API
+- `assets/js/workspace.js` — project workspace UI
 
 ## Product notes
 

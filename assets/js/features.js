@@ -20,7 +20,7 @@
 
   /* ---------- modes ---------- */
   var MODES = [["general", "عام"], ["teacher", "مدرّس"], ["writer", "كاتب"], ["programmer", "مبرمج"],
-    ["translator", "مترجم"], ["study", "مساعد دراسة"], ["algerian", "جزائري 🇩🇿"], ["ocr", "OCR/صور"]];
+    ["translator", "مترجم"], ["study", "مساعد دراسة"], ["research", "بحث موثّق"], ["project", "مشروع"], ["planner", "تحويل فكرة إلى خطة"], ["algerian", "جزائري 🇩🇿"], ["ocr", "OCR/صور"]];
   var mode = localStorage.getItem("hiwar.mode") || "general";
 
   /* ---------- document RAG (browser-side, lazy parsers) ---------- */
