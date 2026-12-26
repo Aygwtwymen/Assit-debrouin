@@ -23,6 +23,7 @@ test("index loads features and project workspace", () => {
   const h = fs.readFileSync("index.html", "utf8");
   assert.ok(h.includes("markdown.js") && h.includes("script.js"));
   assert.ok(h.includes("cloud-sync.js") && h.includes("documents.js"));
+  assert.equal((h.match(/cloud-sync\.js/g) || []).length, 1);
   assert.ok(h.includes("features.js") && h.includes("features.css"));
   assert.ok(h.includes("workspace.js") && h.includes("workspace.css"));
 });
