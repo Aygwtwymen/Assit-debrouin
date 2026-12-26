@@ -7,6 +7,7 @@ const { buildSystemPrompt } = require("../lib/prompt");
 const { boundHistory, toGroqMessages } = require("../lib/history");
 const { countFromContentRange } = require("../lib/quota");
 const { MODES, buildSystemPrompt: promptWithModes } = require("../lib/prompt");
+const { detectTaskMode } = require("../lib/intent");
 
 test("search only for explicit or changing facts", () => {
   assert.equal(chat.shouldUseWebSearch([{ role: "user", content: "اشرح سعر الفائدة" }]), false);
@@ -84,4 +85,15 @@ test("status reflects providers", () => {
   assert.equal(code, 200);
   assert.equal(body.ready, true);
   assert.equal(body.providers.groq, true);
+});
+
+test("automatic task selection works turn by turn", () => {
+  const history = [
+    { role: "user", content: "حوّل فكرتي إلى خطة عمل" },
+    { role: "assistant", content: "هذه خطة..." },
+    { role: "user", content: "اكتب إعلاناً للمشروع" }
+  ];
+  assert.equal(detectTaskMode(history, false, "auto"), "writer");
+  history.push({ role: "assistant", content: "..." }, { role: "user", content: "اشرح لي معنى التسويق" });
+  assert.equal(detectTaskMode(history, false, "auto"), "teacher");
 });
