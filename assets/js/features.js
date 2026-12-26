@@ -1,5 +1,5 @@
 /* Hiwar extra features: modes, files+RAG, share/export, canvas, dashboard,
-   onboarding, plans, feedback, usage log, cache/retry.
+   onboarding, feedback, usage log, retry.
    Loaded after account.js so its fetch wrapper is the outermost one. */
 (function () {
   "use strict";
@@ -26,64 +26,14 @@
   /* ---------- document RAG (browser-side, lazy parsers) ---------- */
   var docChunks = lsGet("hiwar.doc.chunks", []); // [{name,text}]
   var docName = localStorage.getItem("hiwar.doc.name") || "";
-  function chunkText(name, text) {
-    var clean = String(text || "").replace(/\s+\n/g, "\n").trim();
-    var chunks = [], size = 1200, overlap = 150;
-    for (var i = 0; i < clean.length; i += size - overlap) chunks.push({ name: name, text: clean.slice(i, i + size) });
-    return chunks.slice(0, 400);
-  }
-  function retrieve(query) {
-    if (!docChunks.length) return "";
-    var words = String(query || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 2; });
-    var scored = docChunks.map(function (c, i) {
-      var t = c.text.toLowerCase(), score = 0;
-      words.forEach(function (w) { if (t.indexOf(w) !== -1) score += 2; });
-      return { c: c, score: score - i * 0.001 };
-    }).sort(function (a, b) { return b.score - a.score; });
-    var top = scored.filter(function (x) { return x.score > 0; }).slice(0, 6);
-    if (!top.length) top = scored.slice(0, 3);
-    return top.map(function (x, i) { return "[" + (i + 1) + "] (" + x.c.name + ")\n" + x.c.text; }).join("\n\n").slice(0, 11000);
-  }
-  function loadScript(src) {
-    return new Promise(function (res, rej) {
-      var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej;
-      document.head.appendChild(s);
-    });
-  }
-  async function extractFile(file) {
-    var name = file.name, ext = name.split(".").pop().toLowerCase();
-    if (["txt", "md", "csv", "json"].includes(ext)) return await file.text();
-    if (ext === "pdf") {
-      if (!window.pdfjsLib) {
-        await loadScript("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js");
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-      }
-      var pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-      var out = [];
-      for (var p = 1; p <= Math.min(pdf.numPages, 80); p++) {
-        var page = await pdf.getPage(p), tc = await page.getTextContent();
-        out.push(tc.items.map(function (i) { return i.str; }).join(" "));
-      }
-      return out.join("\n");
-    }
-    if (ext === "docx") {
-      if (!window.mammoth) await loadScript("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js");
-      return (await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
-    }
-    if (["xlsx", "xls"].includes(ext)) {
-      if (!window.XLSX) await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
-      var wb = window.XLSX.read(await file.arrayBuffer());
-      return wb.SheetNames.map(function (n) { return "## " + n + "\n" + window.XLSX.utils.sheet_to_csv(wb.Sheets[n]); }).join("\n");
-    }
-    throw new Error("unsupported");
-  }
+
 
   /* ---------- usage / feedback / failures (local) ---------- */
   function logUsage(entry) {
     var log = lsGet("hiwar.usage", []); log.push(entry); lsSet("hiwar.usage", log.slice(-500));
   }
 
-  /* ---------- fetch wrapper: mode+docs+images, cache, retry, plan limit ---------- */
+  /* ---------- fetch wrapper: mode+documents+images and bounded retry ---------- */
   var innerFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     var url = typeof input === "string" ? input : (input && input.url) || "";
@@ -92,29 +42,13 @@
     try { body = JSON.parse(init.body); } catch (e) { return innerFetch(input, init); }
     var messages = Array.isArray(body) ? body : body.messages;
     if (!Array.isArray(messages)) return innerFetch(input, init);
-    // plan limit (local logic only; no real payment)
-    var plan = localStorage.getItem("hiwar.plan") || "free";
     var today = new Date().toISOString().slice(0, 10);
-    var usage = lsGet("hiwar.usage", []).filter(function (u) { return u.day === today; });
-    var limit = plan === "pro" ? 80 : 50;
-    if (usage.length >= limit) {
-      return new Response(JSON.stringify({ error: { message: "وصلت إلى الحد المحلي اليوم (" + limit + "). هذا العدّاد في المتصفح فقط." } }),
-        { status: 429, headers: { "Content-Type": "application/json" } });
-    }
     var lastUser = messages.filter(function (m) { return m.role === "user"; }).pop();
     var payload = Array.isArray(body) ? { messages: messages } : body;
     payload.mode = mode;
-    var ctx = retrieve(lastUser ? lastUser.content : "");
+    var ctx = window.HiwarDocuments.retrieve(docChunks, lastUser ? lastUser.content : "");
     if (ctx) payload.documentContext = ctx;
     var bodyStr = JSON.stringify(payload);
-    // cache identical requests for 10 minutes
-    var cacheKey = "hiwar.cache." + bodyStr.length + "." + bodyStr.split("").reduce(function (a, c) { return ((a << 5) - a + c.charCodeAt(0)) | 0; }, 0);
-    var cached = lsGet(cacheKey, null);
-    if (cached && Date.now() - cached.at < 600000 && !lastUser.images) {
-      logUsage({ day: today, at: Date.now(), cached: true, chars: cached.text.length });
-      return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: cached.text } }] }),
-        { status: 200, headers: { "Content-Type": "application/json" } });
-    }
     var started = Date.now(), res, attempt = 0;
     while (true) {
       try {
@@ -129,7 +63,6 @@
     clone.json().then(function (data) {
       var text = data && data.choices && data.choices[0] && data.choices[0].message.content || "";
       if (res.ok && text) {
-        lsSet(cacheKey, { at: Date.now(), text: text });
         logUsage({ day: today, at: Date.now(), ms: Date.now() - started, chars: text.length, mode: mode, estTokens: Math.ceil((bodyStr.length + text.length) / 4) });
       } else if (!res.ok) {
         var fails = lsGet("hiwar.failures", []);
@@ -184,9 +117,9 @@
       if (f.size > 15 * 1024 * 1024) { toast("الملف أكبر من 15MB."); return; }
       toast("جارٍ قراءة الملف…");
       try {
-        var text = await extractFile(f);
+        var text = await window.HiwarDocuments.extractFile(f);
         if (!text.trim()) throw new Error("empty");
-        docChunks = chunkText(f.name, text); docName = f.name;
+        docChunks = window.HiwarDocuments.chunkText(f.name, text); docName = f.name;
         lsSet("hiwar.doc.chunks", docChunks); localStorage.setItem("hiwar.doc.name", docName);
         docBtn.textContent = "📄✓";
         toast("تمت قراءة «" + f.name + "» (" + docChunks.length + " مقطع). اسأل عنه الآن.");
@@ -231,15 +164,10 @@
         var s = lsGet("hiwar.v1", {}), usage = lsGet("hiwar.usage", []), fb = lsGet("hiwar.feedback", []), fails = lsGet("hiwar.failures", []);
         var up = fb.filter(function (f) { return f.v > 0; }).length, down = fb.filter(function (f) { return f.v < 0; }).length;
         var tokens = usage.reduce(function (a, u) { return a + (u.estTokens || 0); }, 0);
-        var plan = localStorage.getItem("hiwar.plan") || "free";
         var m = modal("لوحة التحكم (محلية)", "<p>المحادثات: " + (s.chats || []).length + "<br>طلبات مسجلة: " + usage.length +
           "<br>رموز تقديرية: " + tokens + "<br>تقييمات: 👍 " + up + " / 👎 " + down +
-          "<br>أسئلة فاشلة: " + fails.length + "<br>الخطة الحالية: " + (plan === "pro" ? "مدفوعة (تجريبية محلياً)" : "مجانية") + "</p>" +
-          '<div class="feat-row"><button class="round-btn" id="planToggle">تبديل الخطة (دون دفع حقيقي)</button></div>' +
+          "<br>أسئلة فاشلة: " + fails.length + "</p>" +
           (fails.length ? "<p>آخر فشل: " + esc(fails[fails.length - 1].q) + "</p>" : ""));
-        m.querySelector("#planToggle").addEventListener("click", function () {
-          localStorage.setItem("hiwar.plan", plan === "pro" ? "free" : "pro"); m.remove(); toast("تبديل محلي للتجربة فقط. السيرفر لا يعتبره اشتراكاً.");
-        });
       }));
       foot.appendChild(row);
     }
