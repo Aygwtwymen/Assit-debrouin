@@ -25,7 +25,12 @@ test("index loads features", () => {
   assert.ok(h.includes("workspace.js") && h.includes("workspace.css"));
 });
 
-test("project workspace is loaded", () => {\n  const w = fs.readFileSync("assets/js/workspace.js", "utf8");\n  assert.ok(w.includes("/api/projects") && w.includes("access_token"));\n});\n\ntest("javascript syntax", () => {
+test("project workspace is loaded", () => {
+  const w = fs.readFileSync("assets/js/workspace.js", "utf8");
+  assert.ok(w.includes("/api/projects") && w.includes("access_token"));
+});
+
+test("javascript syntax", () => {
   const files = ["api/chat.js", "api/projects.js", "api/status.js", "assets/js/workspace.js", ...fs.readdirSync("lib").map(name => "lib/" + name)];
   for (const file of files) execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
 });
