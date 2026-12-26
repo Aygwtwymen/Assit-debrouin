@@ -44,7 +44,7 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 
 - `index.html` — chat interface entry point
 - `assets/css/` — main and feature stylesheets
-- `assets/js/` — chat, account, and feature interactions
+- `assets/js/` — chat, account, document parsing, cloud sync, and feature interactions
 - `api/` — Vercel serverless endpoints
 - `lib/` — shared backend modules
 - `api/chat.js` — Vercel handler (Groq, then Gemini)
@@ -55,9 +55,12 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 - `supabase/project_workspace.sql` — structured project memory schema and RLS
 - `api/projects.js` — authenticated project workspace API
 - `assets/js/workspace.js` — project workspace UI
+- `assets/js/markdown.js` — safe Markdown rendering
+- `assets/js/documents.js` — lazy document extraction and retrieval
+- `assets/js/cloud-sync.js` — deterministic cloud message merge helpers
 
 ## Product notes
 
-- Free/pro labels in the dashboard are local UI only. There is no payment. The server cap does not read that flag.
+- Usage limits are enforced by the server; the browser does not simulate paid plans or impose a separate local quota.
 - Streaming is still the progressive reveal in the browser, not token streaming.
 - Image generation is not enabled.
