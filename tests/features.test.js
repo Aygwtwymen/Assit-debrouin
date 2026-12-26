@@ -5,7 +5,7 @@ const { execFileSync } = require("child_process");
 
 test("features UI present", () => {
   const f = fs.readFileSync("assets/js/features.js", "utf8");
-  for (const k of ["HiwarDocuments", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis", "research", "planner"]) {
+  for (const k of ["HiwarDocuments", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis", "وضع تلقائي", '"payload.mode = \\"auto\\""']) {
     assert.ok(f.includes(k), k);
   }
 });
