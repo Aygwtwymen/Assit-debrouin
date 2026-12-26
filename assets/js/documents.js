@@ -7,10 +7,10 @@
     for (var i = 0; i < clean.length; i += size - overlap) chunks.push({ name: name, text: clean.slice(i, i + size) });
     return chunks.slice(0, 400);
   }
-  function retrieve(query) {
-    if (!docChunks.length) return "";
+  function retrieve(chunks, query) {
+    if (!Array.isArray(chunks) || !chunks.length) return "";
     var words = String(query || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 2; });
-    var scored = docChunks.map(function (c, i) {
+    var scored = chunks.map(function (c, i) {
       var t = c.text.toLowerCase(), score = 0;
       words.forEach(function (w) { if (t.indexOf(w) !== -1) score += 2; });
       return { c: c, score: score - i * 0.001 };
