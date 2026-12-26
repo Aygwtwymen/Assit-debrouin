@@ -18,10 +18,8 @@
     return (c && c.messages || []).map(function (m) { return (m.role === "user" ? "أنت" : "حوار") + ":\n" + (m.content || ""); }).join("\n\n");
   }
 
-  /* ---------- modes ---------- */
-  var MODES = [["general", "عام"], ["teacher", "مدرّس"], ["writer", "كاتب"], ["programmer", "مبرمج"],
-    ["translator", "مترجم"], ["study", "مساعد دراسة"], ["research", "بحث موثّق"], ["project", "مشروع"], ["planner", "تحويل فكرة إلى خطة"], ["algerian", "جزائري 🇩🇿"], ["ocr", "OCR/صور"]];
-  var mode = localStorage.getItem("hiwar.mode") || "general";
+  /* Task skills are selected automatically for each message. */
+  var mode = "auto";
 
   /* ---------- document RAG (browser-side, lazy parsers) ---------- */
   var docChunks = lsGet("hiwar.doc.chunks", []); // [{name,text}]
@@ -45,7 +43,7 @@
     var today = new Date().toISOString().slice(0, 10);
     var lastUser = messages.filter(function (m) { return m.role === "user"; }).pop();
     var payload = Array.isArray(body) ? { messages: messages } : body;
-    payload.mode = mode;
+    payload.mode = "auto";
     var ctx = window.HiwarDocuments.retrieve(docChunks, lastUser ? lastUser.content : "");
     if (ctx) payload.documentContext = ctx;
     var bodyStr = JSON.stringify(payload);
@@ -63,7 +61,7 @@
     clone.json().then(function (data) {
       var text = data && data.choices && data.choices[0] && data.choices[0].message.content || "";
       if (res.ok && text) {
-        logUsage({ day: today, at: Date.now(), ms: Date.now() - started, chars: text.length, mode: mode, estTokens: Math.ceil((bodyStr.length + text.length) / 4) });
+        logUsage({ day: today, at: Date.now(), ms: Date.now() - started, chars: text.length, mode: payload.mode, estTokens: Math.ceil((bodyStr.length + text.length) / 4) });
       } else if (!res.ok) {
         var fails = lsGet("hiwar.failures", []);
         fails.push({ at: Date.now(), q: lastUser ? String(lastUser.content).slice(0, 300) : "", status: res.status });
@@ -99,12 +97,12 @@
     var tools = document.querySelector(".composer-tools");
     if (!top || !tools) return;
 
-    var sel = document.createElement("select");
-    sel.className = "round-btn feat-mode"; sel.title = "الوضع / Mode"; sel.setAttribute("aria-label", "Mode");
-    MODES.forEach(function (m) { var o = document.createElement("option"); o.value = m[0]; o.textContent = m[1]; sel.appendChild(o); });
-    sel.value = mode;
-    sel.addEventListener("change", function () { mode = sel.value; localStorage.setItem("hiwar.mode", mode); toast("الوضع: " + sel.options[sel.selectedIndex].textContent); });
-    top.insertBefore(sel, top.firstChild);
+    var modeBadge = document.createElement("span");
+    modeBadge.className = "feat-mode-status";
+    modeBadge.textContent = "✦ وضع تلقائي";
+    modeBadge.title = "حوار يختار أسلوب العمل المناسب لكل طلب تلقائياً";
+    modeBadge.setAttribute("aria-label", "وضع تلقائي");
+    top.insertBefore(modeBadge, top.firstChild);
 
     // file attach (PDF/Word/Excel/text)
     var fileInput = document.createElement("input");
