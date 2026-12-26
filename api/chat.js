@@ -3,7 +3,8 @@ const { rateLimited } = require("../lib/rateLimit");
 const { cleanName } = require("../lib/text");
 const { shouldUseWebSearch } = require("../lib/search");
 const { isWeatherQuestion, getWeatherLocation, weatherFollowUp, fetchWeather } = require("../lib/weather");
-const { MODES, buildSystemPrompt } = require("../lib/prompt");
+const { buildSystemPrompt } = require("../lib/prompt");
+const { detectTaskMode } = require("../lib/intent");
 const { boundHistory, toGroqMessages, toGeminiContents } = require("../lib/history");
 const { resolveUser, memoryBlock, projectBlock } = require("../lib/accountContext");
 const { checkDaily, recordUsage } = require("../lib/quota");
@@ -51,7 +52,7 @@ module.exports = async function handler(req, res) {
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) {
       return jsonError(res, 400, "Invalid chat history.");
     }
-    const mode = MODES[requestBody && requestBody.mode] ? requestBody.mode : "general";
+    const requestedMode = requestBody && requestBody.mode;
     const documentContext = typeof (requestBody && requestBody.documentContext) === "string"
       ? requestBody.documentContext.slice(0, 12000)
       : "";
@@ -68,6 +69,8 @@ module.exports = async function handler(req, res) {
     if (!bounded.length || bounded[bounded.length - 1].role !== "user") {
       return jsonError(res, 400, "A user message is required.");
     }
+    const hasUserImage = bounded.some(m => m.role === "user" && m.image);
+    const mode = detectTaskMode(bounded, hasUserImage, requestedMode);
 
     const user = await resolveUser(accessToken);
     const quota = await checkDaily(user);
@@ -100,7 +103,6 @@ module.exports = async function handler(req, res) {
     const complex = latestText.length > 700 || /(برمج|كود|حلل|قارن|بحث|code|debug|analyze|compare)/i.test(latestText);
     const useWebSearch = mode === "research" || shouldUseWebSearch(messages);
     const systemText = buildSystemPrompt({ mode, profile, weatherFacts, search: useWebSearch });
-    const hasUserImage = bounded.some(m => m.role === "user" && m.image);
 
     if (groqKey && !hasUserImage) {
       const groqMessages = toGroqMessages(systemText, bounded, dataNote);

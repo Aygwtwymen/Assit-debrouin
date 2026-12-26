@@ -9,3 +9,7 @@ textarea::placeholder{color:var(--muted);opacity:1}
 .feat-modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .feat-modal textarea{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
 @media(max-width:600px){.feat-mode{max-width:92px}.feat-btn{padding:0 7px}}
+
+
+/* Compact indicator replacing the old task-mode dropdown. */
+.feat-mode-status{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 11px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:999px;color:var(--muted,#b8a8a0);background:rgba(255,255,255,.035);font-size:11px;white-space:nowrap;user-select:none}
