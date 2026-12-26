@@ -52,7 +52,8 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 - `lib/` — prompt, history, weather, search, quota, providers
 - `Server.java` — optional local/Render Groq backend
 - `supabase/schema.sql` — core schema, indexes, owner-only RLS
-- `supabase/project_workspace.sql` — structured project memory schema and RLS\n- `api/projects.js` — authenticated project workspace API
+- `supabase/project_workspace.sql` — structured project memory schema and RLS
+- `api/projects.js` — authenticated project workspace API
 - `assets/js/workspace.js` — project workspace UI
 
 ## Product notes
