@@ -26,6 +26,6 @@ test("project context is structured and does not emit HTML", () => {
 });
 
 test("project fields are bounded and normalized", () => {
-  assert.equal(cleanProject("  Hello\\n  world  ", 40), "Hello world");
+  assert.equal(cleanProject("  Hello\n  world  ", 40), "Hello world");
   assert.ok(cleanProject("x".repeat(300), 20).length <= 20);
 });
