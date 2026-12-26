@@ -98,7 +98,7 @@ module.exports = async function handler(req, res) {
 
     const latestText = latest ? latest.content : "";
     const complex = latestText.length > 700 || /(برمج|كود|حلل|قارن|بحث|code|debug|analyze|compare)/i.test(latestText);
-    const useWebSearch = shouldUseWebSearch(messages);
+    const useWebSearch = mode === "research" || shouldUseWebSearch(messages);
     const systemText = buildSystemPrompt({ mode, profile, weatherFacts, search: useWebSearch });
     const hasUserImage = bounded.some(m => m.role === "user" && m.image);
 
