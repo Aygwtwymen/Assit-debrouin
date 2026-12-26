@@ -131,6 +131,7 @@
       }).catch(function (e) { say(e.message, true); });
     });
     window.addEventListener("hiwar:cloud-sync", function () { if (!overlay.hidden) refresh(); });
+    window.addEventListener("hiwar:auth-state", function () { if (!overlay.hidden) refresh(); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
