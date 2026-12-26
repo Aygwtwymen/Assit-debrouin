@@ -19,4 +19,4 @@ create policy "own projects" on public.projects
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 revoke all on table public.projects from anon;
-grant select, insert, update, delete on table public.projects to authenticated;\n
+grant select, insert, update, delete on table public.projects to authenticated;
