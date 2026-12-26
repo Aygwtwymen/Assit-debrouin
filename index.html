@@ -10,31 +10,47 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/css/style.css" />
-  <link rel="stylesheet" href="/assets/css/features.css" />
-  <link rel="stylesheet" href="/assets/css/workspace.css" />
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261226-ui2" />
+  <link rel="stylesheet" href="/assets/css/features.css?v=20261226-ui2" />
+  <link rel="stylesheet" href="/assets/css/workspace.css?v=20261226-ui2" />
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <section class="landing-screen" id="landingScreen">
     <div class="landing-center">
-      <div class="landing-mark"><span>H</span><i></i></div>
-      <p class="landing-eyebrow">مساحة للتفكير والإبداع والاستكشاف · A SPACE TO THINK</p>
-      <h1>تعرّف على <span>حوار</span></h1>
-      <p class="landing-description">رفيق ذكاء اصطناعي مدروس لأسئلتك وأفكارك واكتشافاتك اليومية، بالعربية والدارجة والإنجليزية.</p>
-      <div class="landing-actions">
-        <button class="landing-primary" id="landingStart" type="button">ابدأ المحادثة <span>↗</span></button>
-        <button class="landing-secondary" id="landingLearn" type="button" aria-expanded="false" aria-controls="landingAbout">تعرّف على حوار</button>
+      <div class="landing-layout">
+        <div class="landing-copy">
+          <div class="landing-mark"><span>H</span><i></i></div>
+          <p class="landing-eyebrow"><span class="landing-eyebrow-dot"></span> مساحة ذكية لأفكارك · YOUR SPACE TO EXPLORE</p>
+          <h1>فكّر بحرية،<br><span>وتحدّث مع حوار.</span></h1>
+          <p class="landing-description">من سؤال صغير إلى فكرة كبيرة؛ حوار يساعدك على الفهم والبحث والكتابة والتخطيط، في تجربة واحدة بسيطة.</p>
+          <div class="landing-actions">
+            <button class="landing-primary" id="landingStart" type="button">ابدأ رحلتك <span>←</span></button>
+            <button class="landing-secondary" id="landingLearn" type="button" aria-expanded="false" aria-controls="landingAbout">اكتشف حوار</button>
+          </div>
+          <div class="landing-about" id="landingAbout" hidden><p>حوار مساحة للتفكير والتعلّم والبحث والإبداع. يفهم الصور، ويساعدك على تنظيم أفكارك، ويحفظ محادثاتك عند تسجيل الدخول. طوّره أيمن.</p><p dir="ltr">Hiwar helps you think, learn, search and create, understands images, and syncs your conversations when you sign in.</p></div>
+          <button class="landing-guest" id="landingGuest" type="button">أو تابع كضيف <span>↗</span> <small>(10 رسائل)</small></button>
+          <div class="landing-trust"><span>✦ عربي · English</span><span>✧ مساحة واحدة لكل شيء</span></div>
+        </div>
+        <div class="landing-showcase" aria-label="أمثلة على ما يمكنك فعله مع حوار">
+          <div class="showcase-glow"></div>
+          <div class="showcase-top"><span class="showcase-status"><i></i> HIWAR AI</span><span>✦ مساحة أفكارك</span></div>
+          <div class="showcase-greeting"><span class="showcase-spark">✧</span><p>أهلاً بك،<br><strong>بماذا نفكر اليوم؟</strong></p><small>كل بداية عظيمة تبدأ بسؤال.</small></div>
+          <div class="showcase-prompts">
+            <div class="showcase-prompt"><span>💡</span><div><strong>اكتشف فكرة</strong><small>حوّل فضولك إلى معرفة</small></div><b>↗</b></div>
+            <div class="showcase-prompt"><span>✍️</span><div><strong>أنشئ شيئاً</strong><small>اكتب، صمّم، وابتكر</small></div><b>↗</b></div>
+            <div class="showcase-prompt"><span>🎓</span><div><strong>تعلّم بذكاء</strong><small>افهم الأمور خطوة بخطوة</small></div><b>↗</b></div>
+          </div>
+          <div class="showcase-bottom"><span>✦</span> مساعد واحد، ومهارات تتكيّف معك.</div>
+        </div>
       </div>
-      <div class="landing-about" id="landingAbout" hidden><p>حوار يساعدك على التفكير والتعلّم والبحث والإبداع، يفهم الصور، ويتذكر ما تختار حفظه في حسابك. طوّره أيمن.</p><p dir="ltr">Hiwar helps you think, learn, search and create, understands images, and remembers only what you choose to save.</p></div>
-      <button class="landing-secondary" id="landingGuest" type="button">المتابعة كضيف (10 رسائل)</button>
-      <p class="landing-footnote">مساحتك للفضول. محادثاتك في مكان واحد.</p>
+      <p class="landing-footnote">مساحتك للفضول. <span>ابدأ من أي مكان.</span> ✨</p>
     </div>
     <div class="landing-auth" id="landingAuth" hidden>
-      <button class="landing-back" id="landingBack" type="button">← Back</button>
-      <p class="landing-eyebrow">WELCOME TO HIWAR</p>
-      <h2>Your conversation starts here.</h2>
-      <p class="landing-description">Sign in or create an account to continue.</p>
+      <button class="landing-back" id="landingBack" type="button">← العودة</button>
+      <p class="landing-eyebrow"><span class="landing-eyebrow-dot"></span> WELCOME TO HIWAR</p>
+      <h2>لنبدأ محادثتك القادمة.</h2>
+      <p class="landing-description">سجّل الدخول أو أنشئ حساباً للمتابعة.</p>
       <button class="google-signin" id="googleSignIn" type="button"><span class="google-g">G</span> Continue with Google</button>
       <div class="auth-divider"><span>or continue with email</span></div>
       <form class="landing-email-form" id="landingAuthForm">
@@ -48,7 +64,7 @@
   </section>
   <div class="app-frame">
     <header class="topbar">
-      <div class="top-brand"><img class="logo" alt="" width="34" height="34" /><span>Hiwar</span></div>
+      <div class="top-brand"><img class="logo" alt="" width="34" height="34" /><span>Hiwar</span><small class="brand-caption">مساحة للتفكير والإبداع</small></div>
       <div class="top-actions">
         <button class="round-btn" id="themeBtn" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
         <button class="round-btn lang-top" id="langBtn" type="button">العربية</button>

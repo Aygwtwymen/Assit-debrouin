@@ -135,9 +135,19 @@ document.querySelectorAll(".logo").forEach(function (i) { i.src = LOGO; });
   // ---------- rendering ----------
   function renderChips() {
     el.chips.innerHTML = "";
-    t("suggestions").forEach(function (s) {
+    var icons = ["💡", "✍️", "🔎", "🎓"];
+    t("suggestions").forEach(function (s, index) {
       var b = document.createElement("button");
-      b.type = "button"; b.className = "chip"; b.textContent = s;
+      b.type = "button"; b.className = "chip";
+      var icon = document.createElement("span");
+      icon.className = "chip-icon"; icon.setAttribute("aria-hidden", "true");
+      icon.textContent = icons[index % icons.length];
+      var label = document.createElement("span");
+      label.className = "chip-label"; label.textContent = s;
+      var arrow = document.createElement("span");
+      arrow.className = "chip-arrow"; arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = "↗";
+      b.appendChild(icon); b.appendChild(label); b.appendChild(arrow);
       b.addEventListener("click", function () { send(s); });
       el.chips.appendChild(b);
     });
