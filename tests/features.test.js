@@ -5,7 +5,7 @@ const { execFileSync } = require("child_process");
 
 test("features UI present", () => {
   const f = fs.readFileSync("assets/js/features.js", "utf8");
-  for (const k of ["retrieve", "extractFile", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis", "research", "planner"]) {
+  for (const k of ["HiwarDocuments", "Canvas", "onboarded", "hiwar.feedback", "hiwar.usage", "#share=", "speechSynthesis", "research", "planner"]) {
     assert.ok(f.includes(k), k);
   }
 });
@@ -21,6 +21,9 @@ test("image generation endpoint stays removed", () => {
 
 test("index loads features and project workspace", () => {
   const h = fs.readFileSync("index.html", "utf8");
+  assert.ok(h.includes("markdown.js") && h.includes("script.js"));
+  assert.ok(h.includes("cloud-sync.js") && h.includes("documents.js"));
+  assert.equal((h.match(/cloud-sync\.js/g) || []).length, 1);
   assert.ok(h.includes("features.js") && h.includes("features.css"));
   assert.ok(h.includes("workspace.js") && h.includes("workspace.css"));
 });
@@ -31,6 +34,6 @@ test("project workspace is loaded", () => {
 });
 
 test("javascript syntax", () => {
-  const files = ["api/chat.js", "api/projects.js", "api/status.js", "assets/js/workspace.js", ...fs.readdirSync("lib").map(name => "lib/" + name)];
+  const files = ["api/chat.js", "api/projects.js", "api/status.js", ...fs.readdirSync("assets/js").filter(n => n.endsWith(".js")).map(n => "assets/js/" + n), ...fs.readdirSync("lib").map(name => "lib/" + name)];
   for (const file of files) execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
 });
