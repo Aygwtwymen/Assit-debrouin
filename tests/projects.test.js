@@ -33,6 +33,12 @@ test("project context is not injected into unrelated chats", () => {
   assert.equal(shouldLoadProjectContext(projects, "أي شيء", "project"), true);
 });
 
+test("project context keeps relevance ranking order", () => {
+  const ranked = rankProjects(projects, "research paper");
+  const formatted = formatProjectContext(ranked);
+  assert.ok(formatted.indexOf("University research") < formatted.indexOf("Hiwar"));
+});
+
 test("project fields are bounded and normalized", () => {
   assert.equal(cleanProject("  Hello\n  world  ", 40), "Hello world");
   assert.ok(cleanProject("x".repeat(300), 20).length <= 20);
