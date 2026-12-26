@@ -2,6 +2,6 @@
   "name": "hiwar",
   "private": true,
   "scripts": {
-    "test": "node --test tests/chat.test.js tests/features.test.js tests/projects.test.js"
+    "test": "node --test tests/chat.test.js tests/features.test.js tests/projects.test.js tests/cloud-sync.test.js tests/markdown.test.js tests/documents.test.js"
   }
 }
