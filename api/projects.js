@@ -1,5 +1,6 @@
 const { allowOrigin } = require("../lib/origin");
 const { resolveUser } = require("../lib/accountContext");
+const { rateLimited } = require("../lib/rateLimit");
 const { fetchT } = require("../lib/http");
 const { cleanProject } = require("../lib/projects");
 
@@ -42,6 +43,7 @@ module.exports = async function handler(req, res) {
     const token = typeof body.accessToken === "string" ? body.accessToken.trim() :
       typeof req.query?.accessToken === "string" ? req.query.accessToken.trim() : "";
     if (!token) return reply(res, 401, { error: "Sign in to use project memory." });
+    if (await rateLimited(req, true)) return reply(res, 429, { error: "طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً." });
     const user = await resolveUser(token);
     if (!user) return reply(res, 401, { error: "Your session expired. Sign in again." });
 
