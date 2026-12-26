@@ -19,7 +19,7 @@ test("image generation endpoint stays removed", () => {
   assert.equal(fs.existsSync("api/image.js"), false);
 });
 
-test("index loads features", () => {
+test("index loads features and project workspace", () => {
   const h = fs.readFileSync("index.html", "utf8");
   assert.ok(h.includes("features.js") && h.includes("features.css"));
   assert.ok(h.includes("workspace.js") && h.includes("workspace.css"));
