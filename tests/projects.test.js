@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { cleanProject, rankProjects, formatProjectContext } = require("../lib/projects");
+const { cleanProject, rankProjects, formatProjectContext, shouldLoadProjectContext } = require("../lib/projects");
 
 const projects = [
   { title: "Hiwar", goal: "Build an AI assistant", status: "active", summary: "Authentication and chat work", next_step: "Improve memory" },
@@ -23,6 +23,12 @@ test("project context is structured and does not emit HTML", () => {
   assert.match(output, /Goal:/);
   assert.match(output, /Next step:/);
   assert.doesNotMatch(output, /<script>/i);
+});
+
+test("project context is not injected into unrelated chats", () => {
+  assert.equal(shouldLoadProjectContext(projects, "كيف حالك اليوم؟", "general"), false);
+  assert.equal(shouldLoadProjectContext(projects, "نكمل المشروع", "general"), true);
+  assert.equal(shouldLoadProjectContext(projects, "أي شيء", "project"), true);
 });
 
 test("project fields are bounded and normalized", () => {
