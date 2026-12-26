@@ -355,10 +355,7 @@
         } else {
           existing.cloudId = row.id;
           var remoteMessages = await sb("/rest/v1/messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(row.id) + "&order=created_at.asc&limit=500");
-          var knownMessageIds = new Set((existing.messages || []).map(function (m) { return m.cloudId; }).filter(Boolean));
-          remoteMessages.forEach(function (m) {
-            if (!knownMessageIds.has(m.id)) existing.messages.push({ role: m.role, content: m.content, cloudId: m.id });
-          });
+          existing.messages = window.HiwarCloudSync.mergeMessages(existing.messages || [], remoteMessages.map(function (m) { return { role: m.role, content: m.content, cloudId: m.id }; }));
           map[existing.id] = map[existing.id] || { cloudId: row.id, synced: (existing.messages || []).length };
         }
       }
@@ -406,10 +403,7 @@
         newest.chats.forEach(function (nc) {
           var ec = chats.find(function (c) { return c.id === nc.id; });
           if (!ec) chats.push(nc);
-          else (nc.messages || []).forEach(function (nm) {
-            var exists = (ec.messages || []).some(function (em) { return (nm.cloudId && em.cloudId === nm.cloudId) || (em.role === nm.role && em.content === nm.content); });
-            if (!exists) ec.messages.push(nm);
-          });
+          else ec.messages = window.HiwarCloudSync.mergeMessages(ec.messages || [], nc.messages || []);
         });
         saved.chats = chats;
         if (newest.activeId) saved.activeId = newest.activeId;
@@ -463,7 +457,8 @@
           if (profile) {
             payload.userProfile = {
               displayName: String(profile.display_name || "").slice(0, 60),
-              assistantName: String(profile.assistant_name || "حوار").slice(0, 40)
+              assistantName: String(profile.assistant_name || "حوار").slice(0, 40),
+              onboardingCompleted: !!profile.onboarding_completed
             };
           }
           init.body = JSON.stringify(payload);
@@ -532,6 +527,7 @@
         showLandingMessage("Account created. Check your email to confirm it, then sign in."); return;
       }
       session = result.data.session; write(AUTH_STORE, session);
+      window.dispatchEvent(new CustomEvent("hiwar:auth-state", { detail: { signedIn: !!session } }));
       await loadProfile(); renderAccount();
       await syncCloudChats(true); if (landing) landing.style.display = "none";
     } catch (error) {
@@ -544,6 +540,7 @@
       session = newSession || null;
       if (session) { write(AUTH_STORE, session); loadProfile().then(renderAccount).catch(function () {}); }
       else { profile = null; localStorage.removeItem(AUTH_STORE); renderAccount(); }
+      window.dispatchEvent(new CustomEvent("hiwar:auth-state", { detail: { signedIn: !!session } }));
     });
   }
   var guestBtn = document.getElementById("landingGuest");
