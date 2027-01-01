@@ -53,6 +53,7 @@ test("scheduled agent UI and worker are wired", () => {
   assert.ok(workflow.includes("*/15 * * * *") && workflow.includes("node scripts/agent-runner.js"));
   const runner = fs.readFileSync("scripts/agent-runner.js", "utf8");
   assert.ok(runner.includes("SUPABASE_SERVICE_ROLE_KEY") && runner.includes("agent_tasks") && runner.includes("const search ="));
+  assert.ok(runner.includes("loadProjectContext(task.user_id)") && runner.includes("user_id,title,instruction"));
 });
 
  
