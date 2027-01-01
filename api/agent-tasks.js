@@ -31,6 +31,8 @@ module.exports = async function handler(req, res) {
       return reply(res,200,{tasks:Array.isArray(rows)?rows:[]});
     }
     if (req.method === "POST") {
+      const active = await rest(user,"agent_tasks?select=id&user_id=eq."+encodeURIComponent(user.id)+"&status=in.(pending,running)&limit=20",{method:"GET"});
+      if (Array.isArray(active) && active.length >= 20) return reply(res,429,{error:"لديك 20 مهمة قيد الانتظار بالفعل. أكمل بعضها أو ألغها قبل إضافة المزيد."});
       const title=cleanProject(body.title,100), instruction=cleanProject(body.instruction,2500), dueAt=Date.parse(body.due_at);
       if (!title || !instruction) return reply(res,400,{error:"العنوان والتعليمات مطلوبان."});
       if (!Number.isFinite(dueAt) || dueAt < Date.now()+60000 || dueAt > Date.now()+90*24*60*60*1000) return reply(res,400,{error:"اختر موعداً بعد دقيقة وحتى 90 يوماً."});
