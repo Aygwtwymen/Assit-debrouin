@@ -3,9 +3,15 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hiwar-agent-runner
+  cancel-in-progress: false
 jobs:
   run-due-tasks:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
