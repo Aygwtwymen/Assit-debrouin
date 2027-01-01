@@ -73,7 +73,7 @@ The signed-in **مهامي** panel lets users save one-time tasks with a future 
 Setup:
 1. Apply `supabase/agent_tasks.sql` in the Supabase SQL editor.
 2. In GitHub repository Settings → Secrets and variables → Actions, add `SUPABASE_SERVICE_ROLE_KEY` and at least one provider key: `GROQ_API_KEY` or `GEMINI_API_KEY`. Optionally add `SUPABASE_URL` if using a different Supabase project.
-3. Optionally add repository variables `GROQ_MODEL` and `GEMINI_MODEL` to override model defaults.
+3. Optionally add repository variables `GROQ_MODEL`, `GROQ_SEARCH_MODEL`, and `GEMINI_MODEL` to override model defaults. Research-like tasks automatically enable provider web search.
 4. Open Actions → **Hiwar Agent Runner** → Run workflow once to verify configuration. The worker runs directly in GitHub Actions, avoiding serverless execution time limits.
 
 The runner processes up to five due tasks per run and recovers tasks left in a running state for over 15 minutes. Results appear in the **مهامي** panel when the user opens it. This first version performs model-based task work and stores the result; it does not yet operate arbitrary websites, send messages, or push notifications. GitHub scheduled workflows can be delayed, so the 15-minute interval is approximate.
