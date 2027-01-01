@@ -12,7 +12,7 @@ Settings → Environment Variables, then redeploy:
 - Optional: `HIWAR_DAILY_LIMIT` (signed-in cap, default 200) after you run `supabase/schema.sql`
 - Optional durable per-minute limit: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
 - Optional extra browser origins: `ALLOWED_ORIGINS` (comma-separated). `localhost`, `aymenchatbot.vercel.app`, and this project's Vercel previews are already allowed
-- Optional Supabase overrides: `SUPABASE_URL`, `SUPABASE_ANON_KEY`\n- Scheduled agent tasks: `SUPABASE_SERVICE_ROLE_KEY` (server-only) and `HIWAR_AGENT_CRON_SECRET` (shared only with the GitHub Actions secret). Never expose either value in the browser.
+- Optional Supabase overrides: `SUPABASE_URL`, `SUPABASE_ANON_KEY`\n- Scheduled agent tasks use GitHub Actions secrets: `SUPABASE_SERVICE_ROLE_KEY` plus `GROQ_API_KEY` and/or `GEMINI_API_KEY`. Never expose these values in the browser.
 
 Features: guest mode (10 messages in the browser), accounts with cloud sync and user-chosen memory,
 image understanding, web search with sources, live weather via Open-Meteo passed to the model, voice input.
@@ -72,8 +72,8 @@ The signed-in **مهامي** panel lets users save one-time tasks with a future 
 
 Setup:
 1. Apply `supabase/agent_tasks.sql` in the Supabase SQL editor.
-2. In Vercel, add `SUPABASE_SERVICE_ROLE_KEY` (server-only) and `HIWAR_AGENT_CRON_SECRET` (a long random secret). Keep the existing `SUPABASE_URL`, `GROQ_API_KEY` and/or `GEMINI_API_KEY` configured.
-3. In GitHub repository Settings → Secrets and variables → Actions, add `HIWAR_AGENT_URL` = `https://aymenchatbot.vercel.app/api/agent-runner` and `HIWAR_AGENT_SECRET` with exactly the same value as `HIWAR_AGENT_CRON_SECRET`.
-4. Redeploy Vercel and run the **Hiwar Agent Runner** workflow once manually to verify configuration.
+2. In GitHub repository Settings → Secrets and variables → Actions, add `SUPABASE_SERVICE_ROLE_KEY` and at least one provider key: `GROQ_API_KEY` or `GEMINI_API_KEY`. Optionally add `SUPABASE_URL` if using a different Supabase project.
+3. Optionally add repository variables `GROQ_MODEL` and `GEMINI_MODEL` to override model defaults.
+4. Open Actions → **Hiwar Agent Runner** → Run workflow once to verify configuration. The worker runs directly in GitHub Actions, avoiding serverless execution time limits.
 
 The runner processes up to five due tasks per run and recovers tasks left in a running state for over 15 minutes. Results appear in the **مهامي** panel when the user opens it. This first version performs model-based task work and stores the result; it does not yet operate arbitrary websites, send messages, or push notifications. GitHub scheduled workflows can be delayed, so the 15-minute interval is approximate.
