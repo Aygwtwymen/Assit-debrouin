@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const auth = String(req.headers && (req.headers.authorization || req.headers.Authorization) || "");
-    const token = auth.replace(/^Bearer\\s+/i,"").trim() || (typeof body.accessToken === "string" ? body.accessToken.trim() : "");
+    const token = auth.replace(/^Bearer\s+/i,"").trim() || (typeof body.accessToken === "string" ? body.accessToken.trim() : "");
     if (!token) return reply(res,401,{error:"Sign in to use agent tasks."});
     if (await rateLimited(req,true)) return reply(res,429,{error:"طلبات كثيرة. حاول بعد قليل."});
     const user = await resolveUser(token);
