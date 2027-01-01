@@ -68,7 +68,7 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 
 ## Scheduled Agent Tasks
 
-The signed-in **مهامي** panel lets users save one-time tasks with a future execution time. A GitHub Actions workflow calls `/api/agent-runner` every 15 minutes; due tasks are processed by the configured Groq or Gemini model and the result is saved to the user's task history.
+The signed-in **مهامي** panel lets users save one-time tasks with a future execution time. A GitHub Actions workflow runs `node scripts/agent-runner.js` every 15 minutes; due tasks are processed by the configured Groq or Gemini model and the result is saved to the user's task history.
 
 Setup:
 1. Apply `supabase/agent_tasks.sql` in the Supabase SQL editor.
