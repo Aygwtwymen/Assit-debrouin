@@ -12,7 +12,7 @@ Settings → Environment Variables, then redeploy:
 - Optional: `HIWAR_DAILY_LIMIT` (signed-in cap, default 200) after you run `supabase/schema.sql`
 - Optional durable per-minute limit: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
 - Optional extra browser origins: `ALLOWED_ORIGINS` (comma-separated). `localhost`, `aymenchatbot.vercel.app`, and this project's Vercel previews are already allowed
-- Optional Supabase overrides: `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+- Optional Supabase overrides: `SUPABASE_URL`, `SUPABASE_ANON_KEY`\n- Scheduled agent tasks: `SUPABASE_SERVICE_ROLE_KEY` (server-only) and `HIWAR_AGENT_CRON_SECRET` (shared only with the GitHub Actions secret). Never expose either value in the browser.
 
 Features: guest mode (10 messages in the browser), accounts with cloud sync and user-chosen memory,
 image understanding, web search with sources, live weather via Open-Meteo passed to the model, voice input.
@@ -64,3 +64,16 @@ Apply `supabase/schema.sql` in the Supabase SQL editor so the daily cap and the 
 - Usage limits are enforced by the server; the browser does not simulate paid plans or impose a separate local quota.
 - Streaming is still the progressive reveal in the browser, not token streaming.
 - Image generation is not enabled.
+
+
+## Scheduled Agent Tasks
+
+The signed-in **مهامي** panel lets users save one-time tasks with a future execution time. A GitHub Actions workflow calls `/api/agent-runner` every 15 minutes; due tasks are processed by the configured Groq or Gemini model and the result is saved to the user's task history.
+
+Setup:
+1. Apply `supabase/agent_tasks.sql` in the Supabase SQL editor.
+2. In Vercel, add `SUPABASE_SERVICE_ROLE_KEY` (server-only) and `HIWAR_AGENT_CRON_SECRET` (a long random secret). Keep the existing `SUPABASE_URL`, `GROQ_API_KEY` and/or `GEMINI_API_KEY` configured.
+3. In GitHub repository Settings → Secrets and variables → Actions, add `HIWAR_AGENT_URL` = `https://aymenchatbot.vercel.app/api/agent-runner` and `HIWAR_AGENT_SECRET` with exactly the same value as `HIWAR_AGENT_CRON_SECRET`.
+4. Redeploy Vercel and run the **Hiwar Agent Runner** workflow once manually to verify configuration.
+
+The runner processes up to five due tasks per run and recovers tasks left in a running state for over 15 minutes. Results appear in the **مهامي** panel when the user opens it. This first version performs model-based task work and stores the result; it does not yet operate arbitrary websites, send messages, or push notifications. GitHub scheduled workflows can be delayed, so the 15-minute interval is approximate.
