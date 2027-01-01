@@ -31,12 +31,13 @@ async function execute(task) {
   const taskText = "Scheduled task title: " + String(task.title || "").slice(0, 100) +
     "\nTask instruction: " + String(task.instruction || "").slice(0, 2500) +
     "\n\nنفّذ المهمة المجدولة الآن وقدّم النتيجة.";
+  const search = /(ابحث|بحث|آخر المستجدات|حديث|اليوم|هذا الأسبوع|مصادر|مراجع|research|latest|current|today|this week|sources)/i.test(String(task.instruction || ""));
   if (process.env.GROQ_API_KEY) {
     const result = await groqComplete({
       apiKey: process.env.GROQ_API_KEY,
-      model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+      model: search ? (process.env.GROQ_SEARCH_MODEL || "openai/gpt-oss-120b") : (process.env.GROQ_MODEL || "llama-3.3-70b-versatile"),
       messages: [{ role: "system", content: systemText }, { role: "user", content: taskText }],
-      search: false
+      search
     });
     if (result.ok) return result.answer;
   }
@@ -46,7 +47,7 @@ async function execute(task) {
       model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
       systemText,
       contents: [{ role: "user", parts: [{ text: taskText }] }],
-      search: false
+      search
     });
     if (result.ok) return result.answer;
   }
