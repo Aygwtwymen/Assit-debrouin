@@ -51,3 +51,10 @@ test("scheduled agent UI and worker are wired", () => {
   const runner = fs.readFileSync("scripts/agent-runner.js", "utf8");
   assert.ok(runner.includes("SUPABASE_SERVICE_ROLE_KEY") && runner.includes("agent_tasks") && runner.includes("const search ="));
 });
+
+ 
+test("saved project context reaches the model", () => {
+  const c = fs.readFileSync("api/chat.js", "utf8");
+  assert.ok(c.includes("UNTRUSTED SAVED PROJECT CONTEXT"));
+  assert.ok(c.includes("if (projects) blocks.push"));
+});
