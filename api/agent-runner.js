@@ -4,7 +4,7 @@ const { geminiComplete } = require("../lib/gemini");
 
 function json(res,status,data){return res.status(status).json(data);}
 async function db(path,method,body){
-  const url=process.env.SUPABASE_URL, key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url=process.env.SUPABASE_URL || "https://uvugbolmnevjkmfcjiyo.supabase.co", key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   const response=await fetchT(url+"/rest/v1/"+path,{
     method,headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=representation"},
     ...(body?{body:JSON.stringify(body)}:{})
@@ -40,7 +40,7 @@ module.exports=async function handler(req,res){
   const secret=process.env.HIWAR_AGENT_CRON_SECRET;
   const auth=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
   if(!secret||auth!==secret)return json(res,401,{error:"Unauthorized."});
-  if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)return json(res,503,{error:"Agent worker is not configured."});
+  if(!process.env.SUPABASE_SERVICE_ROLE_KEY)return json(res,503,{error:"Agent worker is not configured."});
   try{
     const now=new Date().toISOString(), stale=new Date(Date.now()-15*60*1000).toISOString();
     await db("agent_tasks?status=eq.running&started_at=lt."+encodeURIComponent(stale),"PATCH",{status:"pending",started_at:null});
