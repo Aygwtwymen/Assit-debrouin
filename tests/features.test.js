@@ -44,6 +44,7 @@ test("scheduled agent UI and worker are wired", () => {
   assert.ok(h.includes("agent.css") && h.includes("agent.js"));
   const ui = fs.readFileSync("assets/js/agent.js", "utf8");
   assert.ok(ui.includes("/api/agent-tasks") && ui.includes("datetime-local"));
+  assert.ok(ui.includes("Notification.requestPermission") && ui.includes("setInterval"));
   const sql = fs.readFileSync("supabase/agent_tasks.sql", "utf8");
   assert.ok(sql.includes("enable row level security") && sql.includes("own agent tasks"));
   const workflow = fs.readFileSync(".github/workflows/agent-runner.yml", "utf8");
