@@ -1,0 +1,22 @@
+.agent-open{margin-inline-start:7px}
+.agent-overlay{position:fixed;inset:0;z-index:1350;display:grid;place-items:center;padding:16px;background:rgba(4,7,12,.8);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.agent-overlay[hidden]{display:none}
+.agent-panel{width:min(760px,100%);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:22px;padding:22px;background:var(--panel);color:var(--ink);box-shadow:0 28px 90px rgba(0,0,0,.45)}
+.agent-head,.agent-task-top,.agent-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.agent-head h2{margin:4px 0 0;font-size:1.35rem}.agent-kicker{font-size:.68rem;letter-spacing:.13em;color:var(--accent);font-weight:700}
+.agent-close{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:var(--panel2);color:var(--ink);font-size:1.3rem;cursor:pointer}
+.agent-intro{color:var(--muted);font-size:.87rem;line-height:1.7}
+.agent-form{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--panel2)}
+.agent-form label{display:grid;gap:6px;color:var(--muted);font-size:.82rem}
+.agent-form input,.agent-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:10px;font:inherit;font-size:.88rem}
+.agent-form textarea{resize:vertical}.agent-submit,.agent-refresh,.agent-cancel{border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:var(--panel2);color:var(--ink);cursor:pointer}
+.agent-submit{background:var(--accent);border-color:transparent;color:#101010;font-weight:700}
+.agent-message{margin:0;min-height:1.1em;color:var(--accent);font-size:.8rem}.agent-message.is-error{color:#e36b6b}
+.agent-list-head{margin:20px 0 10px}.agent-list-head h3{font-size:.95rem;margin:0}.agent-list{display:grid;gap:9px}
+.agent-task{padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.agent-task-top strong{font-size:.9rem}.agent-state{font-size:.72rem;color:var(--muted)}
+.agent-state.state-completed{color:#35b985}.agent-state.state-failed{color:#e36b6b}
+.agent-due{font-size:.75rem;color:var(--muted);margin:7px 0}
+.agent-result{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:.85rem;padding:10px;border-radius:9px;background:var(--panel);max-height:260px;overflow:auto}
+.agent-cancel{margin-top:9px;font-size:.78rem}.agent-empty{color:var(--muted);font-size:.85rem}
+@media(max-width:620px){.agent-overlay{padding:8px}.agent-panel{padding:14px;max-height:94dvh;border-radius:17px}}
