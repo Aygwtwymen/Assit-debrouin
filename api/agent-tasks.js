@@ -27,7 +27,7 @@ module.exports = async function handler(req, res) {
     const user = await resolveUser(token);
     if (!user) return reply(res,401,{error:"انتهت الجلسة. سجّل الدخول مجدداً."});
     if (req.method === "GET") {
-      const rows = await rest(user,"agent_tasks?select=id,title,instruction,status,due_at,result,created_at,completed_at&order=due_at.asc&limit=40",{method:"GET"});
+      const rows = await rest(user,"agent_tasks?select=id,title,instruction,status,due_at,result,created_at,completed_at&order=created_at.desc&limit=40",{method:"GET"});
       return reply(res,200,{tasks:Array.isArray(rows)?rows:[]});
     }
     if (req.method === "POST") {
